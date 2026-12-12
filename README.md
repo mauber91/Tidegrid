@@ -4,6 +4,8 @@ A two-to-seven-player strategy game for modern browsers. Defend a canal with sig
 
 ## Play
 
+**[Play the live demo](https://mauber91.github.io/Tidegrid/)** in your browser. Select **Start wave** to play against a bot, or open **Play modes** to change the player count or explore the channel lab. Private multiplayer requires the server below.
+
 [Download the standalone game](https://github.com/mauber91/Tidegrid/raw/refs/heads/main/release/Tidegrid.html) and open the saved HTML file in a desktop browser for solo practice and the scenario lab. It includes the game, art and fonts. For private multiplayer rooms, run the server below.
 
 The [v0.1.0 source archive](https://github.com/mauber91/Tidegrid/raw/refs/heads/main/release/Tidegrid-source.zip) includes the source, production build, tests, design documents and a Git bundle with the original development history. The [checksums](release/SHA256SUMS) cover both downloads.
@@ -48,6 +50,10 @@ The first online plan starts with an empty board and lasts eight seconds. A relo
 | `npx playwright install chromium` then `npm run e2e` | Browser tests against the production build. Run the build first. CHROMIUM_PATH can select an installed Chromium executable. |
 
 ## Deployment
+
+GitHub Pages serves the root of `gh-pages`. To update the demo, run `npm ci` and `npm run verify` on `main`, then copy `dist/Tidegrid.html` to `index.html` in a separate checkout of `gh-pages`. Keep `.nojekyll` in place and push the updated branch. The static build hides multiplayer controls and runs entirely in the browser.
+
+### Multiplayer server
 
 Run a single persistent Node instance. Serve the web build and `/ws` from the same origin. Set PORT if 3000 is in use. The server exposes `GET /healthz`. To use the included container recipe, run
 
