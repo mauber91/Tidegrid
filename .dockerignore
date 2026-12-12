@@ -1,0 +1,9 @@
+.git
+node_modules
+dist
+docs
+.tmp
+test-results
+playwright-report
+.env*
+*.log
