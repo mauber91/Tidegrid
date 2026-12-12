@@ -1,0 +1,1 @@
+Shared deterministic TypeScript simulation runs under Node and in the browser. Renderer owns graphics. React owns controls. Controller switches between a local clock and remote snapshots. Room process owns authoritative multiplayer state. See CONTRACTS.md for module boundaries and GAME_DESIGN.md for decisions.
