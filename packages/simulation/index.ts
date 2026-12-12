@@ -1,5 +1,7 @@
 import { BOATS, GROUPS, TOWERS, hpFor } from '../content/index.ts'
 import {
+  boardSize,
+  type Arena,
   gateOf,
   MAX_ROUND,
   TICKS,
@@ -14,15 +16,16 @@ import {
   type Tower,
 } from '../shared/index.ts'
 
-const W = 7,
-  H = 13,
-  EXIT = 87,
-  GATES = [1, 5]
+// Offline arenas can extend the wave clock. Room matches keep their fixed deadline.
+export const extraSkiffs = (arena: Arena | undefined, steps: number, round: number) =>
+  round < 2 || !arena || arena === 'lab'
+    ? 0
+    : Math.min(3, Math.max(0, Math.floor((steps - boardSize(arena).straight) / 16)))
 const own = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const cloneTowers = (t: Tower[]) => t.map((x) => ({ ...x }))
 const fail = (error: string): Quote => ({ ok: false, error })
 
-function neighbors(id: number): number[] {
+function neighbors(id: number, W: number, H: number): number[] {
   const x = id % W,
     y = Math.floor(id / W)
   return [
@@ -35,7 +38,8 @@ function neighbors(id: number): number[] {
     .map(([a, b]) => b! * W + a!)
 }
 
-export function routes(towers: Tower[]): Routes {
+export function routes(towers: Tower[], arena?: Arena): Routes {
+  const { cols: W, rows: H, exit: EXIT, gates: GATES } = boardSize(arena)
   if (!Array.isArray(towers)) throw Error('BAD_TOWERS')
   const blocked = new Set<number>()
   for (const t of towers) {
@@ -55,17 +59,17 @@ export function routes(towers: Tower[]): Routes {
     q = [EXIT]
   dist[EXIT] = 0
   for (let i = 0; i < q.length; i++)
-    for (const n of neighbors(q[i]!))
+    for (const n of neighbors(q[i]!, W, H))
       if (!blocked.has(n) && dist[n] < 0) {
         dist[n] = dist[q[i]!]! + 1
         q.push(n)
       }
   return GATES.map((g) => {
     if (dist[g]! < 0) throw Error('BLOCKED')
-    if (dist[g]! > 30) throw Error('TOO_LONG')
+    if (!arena && dist[g]! > 30) throw Error('TOO_LONG')
     const path = [g]
     for (let u = g; u !== EXIT;) {
-      const n = neighbors(u).find((v) => dist[v] === dist[u]! - 1)
+      const n = neighbors(u, W, H).find((v) => dist[v] === dist[u]! - 1)
       if (n === undefined) throw Error('BLOCKED')
       path.push(n)
       u = n
@@ -94,7 +98,13 @@ export function quote(seat: Seat, input: Draft): Quote {
     )
       return fail('BAD_DRAFT')
     const d = input as unknown as Draft
-    if (!Array.isArray(d.towers) || d.towers.length > 77 || !Array.isArray(d.groups) || d.groups.length > 4)
+    const { cols: W, rows: H } = boardSize(seat.arena)
+    if (
+      !Array.isArray(d.towers) ||
+      d.towers.length > W * (H - 2) ||
+      !Array.isArray(d.groups) ||
+      d.groups.length > 4
+    )
       return fail('LIMIT')
     if (
       !Array.isArray(seat.towers) ||
@@ -114,7 +124,7 @@ export function quote(seat: Seat, input: Draft): Quote {
       if (cells.has(t.cell)) return fail('OCCUPIED')
       cells.add(t.cell)
     }
-    const paths = routes(d.towers)
+    const paths = routes(d.towers, seat.arena)
     const oldByKey = new Map(seat.towers.map((t) => [`${t.cell}:${t.kind}`, t]))
     const nextByKey = new Map(d.towers.map((t) => [`${t.cell}:${t.kind}`, t]))
     let credit = seat.bank
@@ -234,10 +244,10 @@ export function lock(state: Snapshot, drafts: Draft[]): Battle {
     s.hp <= 0 || alive.length < 2 ? -1 : alive[(alive.indexOf(i) + 1) % alive.length]!,
   )
   const lanes: RuntimeLane[] = seats.map((s, defender) => {
-    const path = routes(s.towers)[state.gate]!
+    const path = routes(s.towers, s.arena)[state.gate]!
     const pending: { tick: number; boat: RuntimeBoat }[] = []
     let index = 0
-    for (const hull of ['skiff', 'skiff'] as Hull[])
+    for (const hull of Array<Hull>(2 + extraSkiffs(s.arena, path.length - 1, state.round)).fill('skiff'))
       pending.push({
         tick: index++ * 10,
         boat: makeBoat(
@@ -264,7 +274,7 @@ export function lock(state: Snapshot, drafts: Draft[]): Battle {
         sourceDamage: new Map(),
       }
     if (attacker >= 0) {
-      let manifest = 2
+      let manifest = index
       for (let gi = 0; gi < drafts[attacker]!.groups.length; gi++) {
         const g = drafts[attacker]!.groups[gi]!,
           at = [20, 40, 50, 60][gi]!
@@ -310,38 +320,51 @@ export function lock(state: Snapshot, drafts: Draft[]): Battle {
     winners: [],
     targets: targetsNow,
   }
+  if (seats.some((s) => s.arena)) {
+    // Last spawn plus the whole route at the slowest possible speed, with a short tail for impacts.
+    view.waveTicks = Math.max(
+      TICKS,
+      ...lanes.flatMap((l) =>
+        l.pending.map(
+          ({ tick, boat }) =>
+            tick + Math.ceil(((l.path.length - 1) * 1000) / Math.floor(boat.speed * 0.8)) + 8,
+        ),
+      ),
+    )
+  }
   return { view, lanes, locked: true }
 }
 
-function pos(path: number[], z: number): [number, number] {
+function pos(path: number[], z: number, W: number): [number, number] {
   const i = Math.min(Math.floor(z / 1000), path.length - 2),
     f = z - i * 1000,
     a = path[i]!,
     b = path[i + 1]!
   return [
-    (a % 7) * 1000 + ((b % 7) - (a % 7)) * f,
-    Math.floor(a / 7) * 1000 + (Math.floor(b / 7) - Math.floor(a / 7)) * f,
+    (a % W) * 1000 + ((b % W) - (a % W)) * f,
+    Math.floor(a / W) * 1000 + (Math.floor(b / W) - Math.floor(a / W)) * f,
   ]
 }
 const sq = (n: number) => n * n
 
 export function advance(b: Battle): void {
-  if (b.view.phase !== 'combat' || b.view.tick >= TICKS) return
+  if (b.view.phase !== 'combat' || b.view.tick >= (b.view.waveTicks ?? TICKS)) return
   const tick = b.view.tick
   for (let li = 0; li < b.lanes.length; li++) {
     const lane = b.lanes[li]!,
       defender = b.view.seats[li]!
+    const W = boardSize(defender.arena).cols
     while (lane.pending.length && lane.pending[0]!.tick === tick) lane.boats.push(lane.pending.shift()!.boat)
     for (const tower of [...defender.towers].sort((a, c) => a.cell - c.cell)) {
       if (tower.kind === 'post') continue
       const card = TOWERS[tower.kind],
         ready = lane.ready.get(tower.cell) ?? 0
       if (tick < ready) continue
-      const [tx, ty] = [(tower.cell % 7) * 1000, Math.floor(tower.cell / 7) * 1000],
+      const [tx, ty] = [(tower.cell % W) * 1000, Math.floor(tower.cell / W) * 1000],
         range = Math.round(card.range * 1000)
       const candidates = lane.boats
         .filter((a) => {
-          const [x, y] = pos(lane.path, a.z)
+          const [x, y] = pos(lane.path, a.z, W)
           return sq(x - tx) + sq(y - ty) <= sq(range)
         })
         .sort((a, c) => c.z - a.z || a.id - c.id)
@@ -352,8 +375,8 @@ export function advance(b: Battle): void {
       if (tower.kind === 'chime') {
         const splash = 1100
         for (const a of lane.boats) {
-          const [x, y] = pos(lane.path, a.z),
-            [bx, by] = pos(lane.path, target.z)
+          const [x, y] = pos(lane.path, a.z, W),
+            [bx, by] = pos(lane.path, target.z, W)
           if (sq(x - bx) + sq(y - by) <= sq(splash)) a.hp -= tower.tier === 2 ? card.damage2 : card.damage
         }
       } else {
@@ -383,9 +406,12 @@ export function advance(b: Battle): void {
         lane.boats = lane.boats.filter((x) => x.id !== boat.id)
       }
     }
-    if (tick === TICKS - 1 && (lane.boats.length || lane.pending.length)) b.void = 'WAVE_INCOMPLETE'
+    if (tick === (b.view.waveTicks ?? TICKS) - 1 && (lane.boats.length || lane.pending.length))
+      b.void = 'WAVE_INCOMPLETE'
   }
   b.view.tick = tick + 1
+  if (b.view.waveTicks && b.lanes.every((l) => !l.pending.length && !l.boats.length))
+    b.view.waveTicks = Math.min(b.view.waveTicks, Math.max(TICKS, tick + 12))
   b.view.lanes = b.lanes.map((l) => ({
     path: [...l.path],
     boats: l.boats.map(({ speed, lossValue, paid, attacker, manifest, ...boat }) => ({ ...boat })),
@@ -398,7 +424,8 @@ export function advance(b: Battle): void {
 }
 
 export function settle(b: Battle): Snapshot {
-  if (b.view.phase !== 'combat' || b.view.tick < TICKS) throw Error('BATTLE_NOT_FINISHED')
+  if (b.view.phase !== 'combat' || b.view.tick < (b.view.waveTicks ?? TICKS))
+    throw Error('BATTLE_NOT_FINISHED')
   const state = b.view
   const alive = state.seats.map((s, i) => (s.hp > 0 ? i : -1)).filter((i) => i >= 0)
   if (b.void) {

@@ -8,7 +8,7 @@ A two-to-seven-player strategy game for modern browsers. Defend a canal with sig
 
 [Download the standalone game](https://github.com/mauber91/Tidegrid/raw/refs/heads/main/release/Tidegrid.html) and open the saved HTML file in a desktop browser for solo practice and the scenario lab. It includes the game, art and fonts. For private multiplayer rooms, run the server below.
 
-The [v0.1.0 source archive](https://github.com/mauber91/Tidegrid/raw/refs/heads/main/release/Tidegrid-source.zip) includes the source, production build, tests, design documents and a Git bundle with the original development history. The [checksums](release/SHA256SUMS) cover both downloads.
+For the latest game source, use the main branch. The [original v0.1.0 source archive](https://github.com/mauber91/Tidegrid/raw/refs/heads/main/release/Tidegrid-source.zip) includes the source, production build, tests, design documents and a Git bundle with the original development history. The [checksums](release/SHA256SUMS) cover both downloads.
 
 For local development, use Node.js 24 and npm. From the project root run
 
@@ -22,12 +22,16 @@ Visit [localhost:3000](http://localhost:3000). For hot reload, leave the server 
 
 ## First round
 
-1. Start in untimed practice with three Beacons already budgeted. The 28 remaining credits are yours. Select **Post** and click a tile on the active path to make a bend. Both entrances must remain connected. A path longer than 30 steps is illegal.
+1. Practice starts on the 15 × 25 Zigzag board. The two walls cost 210 of your 240 credits. The west route takes a skiff 26 seconds instead of 14. Choose **Post** and drag a wall to preview its effect, then release to place it. Both entrances must stay connected. Undo removes the whole stroke.
 2. Use the plus button beside Shoal twice. Those sends cost 20 and add four to the next payout. Click a tower to upgrade or sell it. Removing an uncommitted tower cancels the purchase.
 3. Press **Start wave**. Watch for leaks. Switch to **Next round** to spend the projected bank and prepare for the other entrance. After combat the next plan locks in eight seconds. Pause or change speed in practice.
 4. Survive with the most integrity after 16 rounds or be the last remaining captain. Neutral boats do not credit damage. Paid damage breaks a tie on integrity. Simultaneous elimination can produce a draw.
 
-Use the Tidegrid logo or **Play modes** to choose a new practice match, a lab scenario or a private room. On a phone use the Build, Canal and Send tabs. A tap on an open tile with a selected tool places it immediately. Undo reverses a draft edit.
+Open **Play modes** (tap the Tidegrid logo on mobile) and select **Empty** for a blank board or **Classic** for a three-Beacon start. Both layouts and **Zigzag** work at either size. The 7 × 13 compact board starts with 100 credits. Select **New practice match** to apply your settings.
+
+The route readout shows the active gate's distance, skiff travel time before slows and time gained over open water. Local play has no fixed route-length cap. Waves can run beyond 22 seconds to resolve longer trips. Starting in round two of practice, each 16 extra tiles add a neutral skiff, up to three. The channel lab keeps its fixed six-boat scenarios.
+
+Use the Tidegrid logo or **Play modes** to choose a new practice match, a lab scenario or a private room on the server. On a phone use the Build, Canal and Send tabs. A tap on an open tile with a selected tool places it immediately. Undo reverses a draft edit.
 
 **Keyboard** · 1 Beacon, 2 Chime, 3 Eddy, 4 Post, Z undo, Escape cancel, P pause local play. With the board focused use arrows to select a tile and Enter to place. The lab supports stepping a single tick and replaying the wave.
 
@@ -35,7 +39,7 @@ Use the Tidegrid logo or **Play modes** to choose a new practice match, a lab sc
 
 Choose **Create private room**, set capacity and a callsign, then share the room link or code. Each other human joins using a distinct callsign. When at least two humans are present and all are ready, remaining slots become bots. To play on one computer, use two independent tabs or browser profiles. For another device, open the server through an address both devices can reach. A localhost link only works on the host machine.
 
-The first online plan starts with an empty board and lasts eight seconds. A reload in the same tab restores the seat using a session-scoped key. After 45 seconds disconnected the server forfeits that seat. Online rooms run in a single process and disappear if it restarts.
+Private rooms retain the original 7 × 13 board, 30-step route limit and synchronized 22-second combat window. The first online plan starts with an empty board and lasts eight seconds. A reload in the same tab restores the seat using a session-scoped key. After 45 seconds disconnected the server forfeits that seat. Online rooms run in a single process and disappear if it restarts.
 
 ## Validation and diagnostics
 

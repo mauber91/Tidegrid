@@ -10,22 +10,48 @@ import {
   settle,
   type Battle,
 } from '../../packages/simulation/index.ts'
-import { botDraft } from '../../packages/content/index.ts'
+import { botDraft, wideOpening } from '../../packages/content/index.ts'
 import { AudioBus } from './audio.ts'
 
-const layouts = { A: [30, 58], B: [30, 60], C: [30, 60, 73], empty: [] }
+const layouts = {
+  maze: [28, 29, 30, 31, 32, 33, 59, 60, 61, 62],
+  A: [30, 58],
+  B: [30, 60],
+  C: [30, 60, 73],
+  empty: [],
+}
 type Layout = keyof typeof layouts
-const opening = (preset: Layout): Draft => ({
-  towers: layouts[preset].map((cell) => ({ cell, kind: 'beacon', tier: 1 })),
-  groups: [],
-})
-const newGame = (players: number) =>
-  planning([
-    seat('You'),
-    ...['Marlin', 'Finch', 'Nori', 'Cobalt', 'Pearl', 'Reef']
-      .slice(0, players - 1)
-      .map((name) => seat(name, true)),
-  ])
+type Size = 'wide' | 'compact'
+const opening = (preset: Layout, size: Size = 'compact'): Draft => {
+  if (size === 'wide') {
+    return {
+      groups: [],
+      towers:
+        preset === 'maze'
+          ? wideOpening()
+          : preset === 'empty'
+            ? []
+            : [6 * 15 + 4, 14 * 15 + 10, 21 * 15 + 7].map((cell) => ({ cell, kind: 'beacon', tier: 1 })),
+    }
+  }
+  return {
+    towers: layouts[preset].map((cell) => ({
+      cell,
+      kind: preset === 'maze' && cell !== 30 && cell !== 60 ? 'post' : 'beacon',
+      tier: 1,
+    })),
+    groups: [],
+  }
+}
+const newGame = (players: number, arena: Size | 'lab' = 'wide') =>
+  planning(
+    [
+      seat('You'),
+      ...['Marlin', 'Finch', 'Nori', 'Cobalt', 'Pearl', 'Reef']
+        .slice(0, players - 1)
+        .map((name) => seat(name, true)),
+    ].map((s) => ({ ...s, arena, bank: arena === 'wide' ? 240 : s.bank })),
+  )
 const errors: Record<string, string> = {
   BAD_CELL: 'Keep the harbor and gate rows clear.',
   OCCUPIED: 'There is already a tower here.',
@@ -75,12 +101,12 @@ export class Controller {
   private mode: Mode = 'practice'
   private me = 0
   private state = newGame(2)
-  private draft = opening('C')
+  private draft = opening('maze', 'wide')
   private stack: Draft[] = []
   private speed = 1
   private paused = true
   private future = false
-  private preset: Layout = 'C'
+  private preset: Layout = 'maze'
   private battle?: Battle
   private recording?: { state: Snapshot; drafts: Draft[] }
   private room = ''
@@ -134,7 +160,7 @@ export class Controller {
     }
     if (!this.battle || this.state.phase !== 'combat') return
     advance(this.battle)
-    if (this.battle.view.tick < TICKS) return
+    if (this.battle.view.tick < (this.battle.view.waveTicks ?? TICKS)) return
     const last = this.battle.view
     const result = settle(this.battle)
     if (this.mode === 'lab') {
@@ -173,20 +199,20 @@ export class Controller {
     this.paused = false
     this.debt = 0
   }
-  private reset(mode: 'practice' | 'lab', size: number, preset: Layout, gate: Gate) {
+  private reset(mode: 'practice' | 'lab', size: number, preset: Layout, gate: Gate, board: Size = 'compact') {
     this.disconnect()
     this.preset = preset
     this.me = 0
     this.mode = mode
     this.battle = undefined
     this.recording = undefined
-    this.state = newGame(size)
+    this.state = newGame(size, mode === 'lab' ? 'lab' : board)
     this.state.gate = gate
     this.paused = true
     this.speed = 1
     this.future = false
     this.debt = 0
-    this.draft = opening(preset)
+    this.draft = opening(preset, board)
     this.stack = []
     this.status = ''
     this.error = ''
@@ -270,8 +296,9 @@ export class Controller {
     this.reset(
       this.mode,
       this.state.seats.length,
-      this.mode === 'lab' ? this.preset : 'C',
+      this.preset,
       this.mode === 'lab' ? this.state.gate : 0,
+      this.state.seats[0].arena === 'wide' ? 'wide' : 'compact',
     )
   }
   private pause = () => {
@@ -474,7 +501,8 @@ export class Controller {
     }
     this.connect({ type: 'join', name, invite: invite.trim() })
   }
-  private practice = (size: number) => this.reset('practice', Math.max(2, Math.min(7, size)), 'C', 0)
+  private practice = (size: number, start: Layout = 'maze', board: Size = 'wide') =>
+    this.reset('practice', Math.max(2, Math.min(7, size)), start, 0, board)
   private lab = (layout: Layout, gate: Gate) => this.reset('lab', 2, layout, gate)
   private leave = () => this.practice(2)
   private setFuture = (v: boolean) => {

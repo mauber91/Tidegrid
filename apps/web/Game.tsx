@@ -1,4 +1,5 @@
-import { routes } from '../../packages/simulation/index.ts'
+import { boardSize, TICKS } from '../../packages/shared/index.ts'
+import { routes, extraSkiffs } from '../../packages/simulation/index.ts'
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import {
@@ -73,7 +74,7 @@ const kinds: Kind[] = ['beacon', 'chime', 'eddy', 'post']
 const groups: Group[] = ['shoal', 'sprint', 'freight']
 const pct = (n: number, d: number) => (d ? Math.max(0, Math.min(100, (n / d) * 100)) : 0)
 const credits = (n: number) => `${Math.floor(n).toString().padStart(2, '0')}`
-const cellXY = (cell: number) => `R${Math.floor(cell / 7) + 1} · C${(cell % 7) + 1}`
+const cellXY = (cell: number, cols: number) => `R${Math.floor(cell / cols) + 1} · C${(cell % cols) + 1}`
 
 function TowerGlyph({ kind, size = 32 }: { kind: Kind; size?: number }) {
   const color =
@@ -154,6 +155,9 @@ function Meter({ value, max, tone = 'mint' }: { value: number; max: number; tone
 export function Game(p: GameProps) {
   const [tool, setTool] = useState<Kind | null>(null),
     [selected, setSelected] = useState<number | null>(null)
+  const [size, setSize] = useState<'wide' | 'compact'>('wide')
+  const [previewSteps, setPreviewSteps] = useState<number | null>(null)
+  const [layout, setLayout] = useState<'maze' | 'empty' | 'C'>('maze')
   const [modal, setModal] = useState<'create' | 'join' | 'lab' | 'help' | 'settings' | 'welcome' | null>(null)
   const [name, setName] = useState(() => 'Captain ' + Math.floor(100 + Math.random() * 900)),
     [roomCode, setRoomCode] = useState(p.linkInvite || ''),
@@ -165,16 +169,18 @@ export function Game(p: GameProps) {
     [copied, setCopied] = useState(false),
     [mobileTab, setMobileTab] = useState<'build' | 'board' | 'send'>('board')
   const me = p.state.seats[p.me] ?? p.state.seats[0]
+  const { cols, rows, straight } = boardSize(me.arena)
+  const waveTicks = p.state.waveTicks ?? TICKS
   const targetIdx = p.state.targets[p.me]
   const rivalIdx = targetIdx >= 0 ? targetIdx : p.state.seats.findIndex((s, i) => i !== p.me && s.hp > 0)
   const rival = rivalIdx >= 0 ? p.state.seats[rivalIdx] : undefined
   const myLane = p.state.lanes[p.me]
   const paths: Routes =
     p.state.phase === 'combat' && !p.future
-      ? routes(me.towers)
+      ? routes(me.towers, me.arena)
       : p.quote.ok
         ? p.quote.paths
-        : routes(me.towers)
+        : routes(me.towers, me.arena)
   const incoming = p.state.seats[p.state.targets.indexOf(p.me)]
   const online = p.mode === 'online'
   const combat = p.state.phase === 'combat'
@@ -189,7 +195,7 @@ export function Game(p: GameProps) {
     setTool(null)
     setSelected(null)
     setMobileTab('board')
-  }, [p.mode, p.state.phase, p.state.round, p.future])
+  }, [p.mode, p.state.phase, p.state.round, p.future, me.arena])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -213,13 +219,15 @@ export function Game(p: GameProps) {
   }, [modal, planning, p.future, online, p.canUndo, p.togglePause, p.undo])
 
   const shownGate: Gate = p.future && p.state.phase === 'combat' ? (p.state.gate === 0 ? 1 : 0) : p.state.gate
+  const steps = (tool ? previewSteps : null) ?? paths[shownGate].length - 1
+  const pressure = extraSkiffs(me.arena, steps, p.state.round + Number(p.future))
   const live = p.state.phase === 'combat' && !p.future
   const available = live ? me.bank : p.quote.ok ? p.quote.remaining : me.bank
   const towerAt = (cell: number) => p.draft.towers.find((t) => t.cell === cell)
   const selectedTower = selected === null ? undefined : towerAt(selected)
   const maxHP = 12
   const waveProgress =
-    p.state.phase === 'combat' ? pct(p.state.tick, 440) : p.state.phase === 'plan' ? 100 : 0
+    p.state.phase === 'combat' ? pct(p.state.tick, waveTicks) : p.state.phase === 'plan' ? 100 : 0
   const emitSound = (on: boolean) => {
     setSound(on)
     window.dispatchEvent(new CustomEvent('tidegrid:sound', { detail: on }))
@@ -244,6 +252,14 @@ export function Game(p: GameProps) {
       return
     }
     setSelected(selected === cell ? null : cell)
+  }
+  const placeStroke = (cells: number[]) => {
+    if (!canEdit || !tool) return
+    const additions = cells
+      .filter((cell) => !towerAt(cell))
+      .map((cell) => ({ cell, kind: tool, tier: 1 as const }))
+    if (additions.length) p.edit({ ...p.draft, towers: [...p.draft.towers, ...additions] })
+    setSelected(null)
   }
   const upgrade = () => {
     if (!selectedTower || selected === null) return
@@ -398,14 +414,14 @@ export function Game(p: GameProps) {
             <Timer size={15} />
           </span>
           <div>
-            <small>{combat ? 'WAVE TIMER' : 'NEXT LOCK'}</small>
+            <small>{combat ? 'WAVE LIMIT' : 'NEXT LOCK'}</small>
             <b>
               {waiting
                 ? 'LOBBY'
                 : p.state.phase === 'finished'
                   ? 'FINAL'
                   : combat
-                    ? Math.ceil((440 - p.state.tick) / 20) + 's'
+                    ? Math.ceil((waveTicks - p.state.tick) / 20) + 's'
                     : p.paused
                       ? 'UNTIMED'
                       : Math.ceil((160 - p.state.tick) / 20) + 's'}
@@ -431,7 +447,7 @@ export function Game(p: GameProps) {
             </button>
             <span className="tg-panel-index">01</span>
           </div>
-          <p className="tg-panel-copy">Place structures to shape the channel and protect your outlet.</p>
+          <p className="tg-panel-copy">Choose a tower, then tap or drag to build a wall.</p>
           <div className="tg-tool-grid">
             {kinds.map((k) => {
               let item = towerInfo[k]
@@ -477,7 +493,7 @@ export function Game(p: GameProps) {
               </div>
               <div className="tg-inspector-info">
                 <b>
-                  {towerInfo[selectedTower.kind].name} <small>{cellXY(selected!)}</small>
+                  {towerInfo[selectedTower.kind].name} <small>{cellXY(selected!, cols)}</small>
                 </b>
                 <span>
                   Tier {selectedTower.tier} ·{' '}
@@ -507,8 +523,9 @@ export function Game(p: GameProps) {
                 <span>{p.state.lanes[rivalIdx]?.leaks ?? 0} escaped</span>
               </div>
               <Board
+                arena={rival.arena}
                 towers={rival.towers}
-                paths={routes(rival.towers)}
+                paths={routes(rival.towers, rival.arena)}
                 lane={p.state.lanes[rivalIdx]}
                 tick={p.state.tick}
                 gate={p.state.gate}
@@ -523,10 +540,10 @@ export function Game(p: GameProps) {
               <span>
                 {tool ? (
                   <>
-                    Tap an open tile to place <b>{towerInfo[tool].name}</b>
+                    Tap or drag to place <b>{towerInfo[tool].name}</b>
                   </>
                 ) : (
-                  'Select a structure, then place it on the canal'
+                  'Select a tower, then tap or drag to build'
                 )}
               </span>
             </div>
@@ -554,7 +571,8 @@ export function Game(p: GameProps) {
               <Sparkles size={13} />
             </span>
             <span>
-              <b>TACTICAL NOTE</b> The gate changes every round. Check both routes before you commit.
+              <b>TACTICAL NOTE</b> Leave gaps at opposite ends. Place Beacons near bends so they cover more
+              than one pass.
             </span>
           </div>
         </aside>
@@ -584,7 +602,7 @@ export function Game(p: GameProps) {
                     ? 'These changes apply at the next lock.'
                     : waiting
                       ? 'Share the room code and ready up.'
-                      : 'Keep both routes open to the outlet.'}
+                      : 'Leave gaps on opposite sides to force a zigzag.'}
               </p>
             </div>
             <div className="tg-board-actions">
@@ -654,10 +672,12 @@ export function Game(p: GameProps) {
               <small>SHARED OUTLET</small>
               <Flag size={12} />
             </div>
-            <div className="tg-board-frame">
+            <div className={'tg-board-frame' + (cols === 15 ? ' tg-wide' : '')}>
               <div className="tg-board-topline">
                 <span>WEST</span>
-                <span>7 × 13</span>
+                <span>
+                  {cols} × {rows}
+                </span>
                 <span>EAST</span>
               </div>
               <div className="tg-board-canvas">
@@ -669,10 +689,28 @@ export function Game(p: GameProps) {
                   tick={p.state.tick}
                   selected={selected ?? undefined}
                   tool={canEdit ? (tool ?? undefined) : undefined}
+                  key={me.arena ?? 'room'}
+                  arena={me.arena}
+                  onStroke={placeStroke}
+                  onPreview={setPreviewSteps}
                   onCell={doCell}
                   showPaths
                   paused={p.paused}
                 />
+              </div>
+              <div
+                className="tg-trip"
+                aria-live="polite"
+                title="Skiff time without slows, compared to open water"
+              >
+                <span>{steps} tiles</span>
+                <b>{steps / 2}s</b>
+                <span>+{(steps - straight) / 2}s detour</span>
+                {pressure > 0 && (
+                  <span className="tg-pressure">
+                    +{pressure} skiff{pressure > 1 ? 's' : ''}
+                  </span>
+                )}
               </div>
               <div className="tg-board-legend">
                 <span>
@@ -685,7 +723,7 @@ export function Game(p: GameProps) {
                   <i className="legend-range" /> TOWER REACH
                 </span>
                 <span className="tg-board-coordinate">
-                  7×13 · {p.state.gate === 0 ? 'WESTERN' : 'EASTERN'} APPROACH
+                  {cols}×{rows} · {shownGate === 0 ? 'WESTERN' : 'EASTERN'} APPROACH
                 </span>
               </div>
             </div>
@@ -699,7 +737,7 @@ export function Game(p: GameProps) {
               <div className="tg-tool-toast">
                 <TowerGlyph kind={tool} size={20} />
                 <span>
-                  PLACING <b>{towerInfo[tool].name.toUpperCase()}</b>
+                  DRAG TO BUILD · <b>{towerInfo[tool].name.toUpperCase()}</b>
                 </span>
                 <button onClick={() => setTool(null)} aria-label="Cancel placement">
                   <X size={14} />
@@ -713,7 +751,7 @@ export function Game(p: GameProps) {
               <span>
                 {p.quote.ok ? (
                   <>
-                    Both approaches open <b>· {paths[0]?.length ? paths[0].length - 1 : '—'} WEST</b> /{' '}
+                    Open <b>· {paths[0]?.length ? paths[0].length - 1 : '—'} WEST</b> /{' '}
                     <b>{paths[1]?.length ? paths[1].length - 1 : '—'} EAST</b> steps
                   </>
                 ) : (
@@ -944,8 +982,9 @@ export function Game(p: GameProps) {
             </div>
             <div className="tg-rival-board">
               <Board
+                arena={rival.arena}
                 towers={rival.towers}
-                paths={routes(rival.towers)}
+                paths={routes(rival.towers, rival.arena)}
                 gate={p.state.gate}
                 lane={p.state.lanes[rivalIdx]}
                 tick={p.state.tick}
@@ -1217,7 +1256,8 @@ export function Game(p: GameProps) {
                     <span>
                       <b>Build a maze</b>
                       <small>
-                        Towers bend the open route. Cover the active gate and keep both paths connected.
+                        Drag to build a wall. Leave both gates a way out. Undo removes the entire stroke. The
+                        time below the grid tracks a skiff without slows.
                       </small>
                     </span>
                   </div>
@@ -1232,7 +1272,10 @@ export function Game(p: GameProps) {
                     <i>03</i>
                     <span>
                       <b>Survive the shift</b>
-                      <small>The entrance changes each round. Integrity is your last line of defense.</small>
+                      <small>
+                        The entrance changes each round. From round two in practice, every 16 extra tiles add
+                        a skiff, up to three per wave.
+                      </small>
                     </span>
                   </div>
                 </div>
@@ -1298,9 +1341,39 @@ export function Game(p: GameProps) {
                 <h2>Command the channel.</h2>
                 <p>
                   {standalone
-                    ? 'Play against up to six bots or test a layout in the channel lab.'
+                    ? 'Pick a starting layout or choose Empty to build your own maze.'
                     : 'Plan your defense and test a wave before joining a private arena.'}
                 </p>
+                <div>
+                  BOARD SIZE
+                  <div className="tg-segment">
+                    {(['wide', 'compact'] as const).map((k) => (
+                      <button
+                        key={k}
+                        className={size === k ? 'active' : ''}
+                        aria-pressed={size === k}
+                        onClick={() => setSize(k)}
+                      >
+                        {k === 'wide' ? '15 × 25' : '7 × 13'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  STARTING BOARD
+                  <div className="tg-segment tg-layout-choice">
+                    {(['maze', 'empty', 'C'] as const).map((k) => (
+                      <button
+                        key={k}
+                        aria-pressed={layout === k}
+                        className={layout === k ? 'active' : ''}
+                        onClick={() => setLayout(k)}
+                      >
+                        {k === 'maze' ? 'Zigzag' : k === 'empty' ? 'Empty' : 'Classic'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div>
                   PRACTICE PLAYERS
                   <div className="tg-stepper">
@@ -1318,7 +1391,10 @@ export function Game(p: GameProps) {
                 <button
                   className="tg-modal-primary"
                   onClick={() => {
-                    p.practice(roomSize)
+                    setTool(null)
+                    setSelected(null)
+                    setMobileTab('board')
+                    p.practice(roomSize, layout, size)
                     setModal(null)
                   }}
                 >

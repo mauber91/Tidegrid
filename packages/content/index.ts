@@ -84,6 +84,15 @@ export function hpFor(hull: Hull, round: number): number {
   return Math.floor((base * (100 + 18 * k + 2 * k * k)) / 100)
 }
 
+// Two retaining walls share their firing lanes with the return path.
+export function wideOpening(): Tower[] {
+  const lights = [6 * 15 + 6, 6 * 15 + 11, 16 * 15 + 5]
+  const walls = Array.from({ length: 13 }, (_, i) => [6 * 15 + i, 16 * 15 + 2 + i]).flat()
+  return [
+    ...lights.map((cell): Tower => ({ cell, kind: 'beacon', tier: 1 })),
+    ...walls.filter((cell) => !lights.includes(cell)).map((cell): Tower => ({ cell, kind: 'post', tier: 1 })),
+  ]
+}
 const cell = (x: number, y: number) => y * 7 + x
 // The outlet cluster covers both approaches and is the documented opening C.
 const OPENING: Tower[] = [
@@ -113,18 +122,20 @@ export function botDraft(seat: Seat, round: number, style: number): Draft {
 
   if (r === 1 && towers.length === 0) {
     const groups: Group[] = mode === 1 ? ['shoal', 'sprint'] : ['shoal', 'shoal']
-    const opening: Draft = { towers: clone(OPENING), groups }
+    const opening: Draft = { towers: seat.arena === 'wide' ? wideOpening() : clone(OPENING), groups }
     return quote(seat, opening).ok ? opening : { towers: [], groups: [] }
   }
 
   // Expand from the tested central defense. These cells are reserved or remain
   // on the legal side of the route; adding coverage is more useful than a maze.
   const expansion =
-    mode === 1
-      ? [cell(1, 7), cell(5, 7), cell(2, 9), cell(4, 9), cell(1, 5), cell(5, 5)]
-      : mode === 2
-        ? [cell(2, 6), cell(4, 6), cell(1, 8), cell(5, 8), cell(3, 7), cell(2, 9)]
-        : [cell(1, 7), cell(5, 7), cell(2, 6), cell(4, 6), cell(1, 9), cell(5, 9)]
+    seat.arena === 'wide'
+      ? [14 * 15 + 3, 8 * 15 + 12, 4 * 15 + 8, 18 * 15 + 3, 14 * 15 + 9, 10 * 15 + 12]
+      : mode === 1
+        ? [cell(1, 7), cell(5, 7), cell(2, 9), cell(4, 9), cell(1, 5), cell(5, 5)]
+        : mode === 2
+          ? [cell(2, 6), cell(4, 6), cell(1, 8), cell(5, 8), cell(3, 7), cell(2, 9)]
+          : [cell(1, 7), cell(5, 7), cell(2, 6), cell(4, 6), cell(1, 9), cell(5, 9)]
 
   // Every few rounds, improving an already-covered position beats scattering
   // weak defenses. Tier costs are marginal and remain affordable by the ledger.
@@ -145,7 +156,7 @@ export function botDraft(seat: Seat, round: number, style: number): Draft {
         break
       }
     }
-    while (towers.length < targetTowerCount) {
+    while (towers.filter((t) => t.kind !== 'post').length < targetTowerCount) {
       const next = expansion.find((c) => !occupied.has(c))
       if (next === undefined) break
       const kinds: Kind[] =

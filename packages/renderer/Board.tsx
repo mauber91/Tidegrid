@@ -3,28 +3,11 @@ import type { BoardProps, Kind, Tower } from '../shared/index.ts'
 import './board.css'
 import { routes } from '../simulation/index.ts'
 
-const COLS = 7
-const ROWS = 13
+import { boardSize } from '../shared/index.ts'
 const RADIUS: Record<Kind, number> = { post: 0, beacon: 2.5, chime: 2.25, eddy: 2.5 }
 const COLORS = { mint: '#7fffd4', coral: '#ff765f', ink: '#082a3a', pale: '#d8fff2' }
 type Point = { x: number; y: number }
 
-function cellCenter(cell: number): Point {
-  return { x: (cell % COLS) + 0.5, y: Math.floor(cell / COLS) + 0.5 }
-}
-function linePath(ctx: CanvasRenderingContext2D, path: number[], offset = 0.5) {
-  if (!path.length) return
-  const first = cellCenter(path[0])
-  ctx.beginPath()
-  ctx.moveTo(first.x, first.y)
-  for (let i = 1; i < path.length; i++) {
-    const p = cellCenter(path[i])
-    ctx.lineTo(p.x, p.y)
-  }
-  ctx.lineWidth = offset
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'round'
-}
 function drawTower(
   ctx: CanvasRenderingContext2D,
   tower: Tower,
@@ -214,10 +197,30 @@ export function Board({
   selected,
   tool,
   onCell,
+  arena,
+  onStroke,
+  onPreview,
   mini = false,
   showPaths = true,
   paused = false,
 }: BoardProps) {
+  const { cols: COLS, rows: ROWS, gates, exit } = boardSize(arena)
+  function cellCenter(cell: number): Point {
+    return { x: (cell % COLS) + 0.5, y: Math.floor(cell / COLS) + 0.5 }
+  }
+  function linePath(ctx: CanvasRenderingContext2D, path: number[], offset = 0.5) {
+    if (!path.length) return
+    const first = cellCenter(path[0])
+    ctx.beginPath()
+    ctx.moveTo(first.x, first.y)
+    for (let i = 1; i < path.length; i++) {
+      const p = cellCenter(path[i])
+      ctx.lineTo(p.x, p.y)
+    }
+    ctx.lineWidth = offset
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+  }
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frameRef = useRef(0)
   const hoverRef = useRef<number | null>(null)
@@ -227,17 +230,30 @@ export function Board({
     positions: new Map(),
   })
   const motion = useRef({ from: new Map<number, number>(), start: 0, duration: 0 })
+  const drag = useRef<{ id: number; cells: number[] } | null>(null)
+  const [stroke, setStroke] = useState<number[]>([])
   const [hover, setHover] = useState<number | null>(null)
-  const [focus, setFocus] = useState(selected ?? 8)
+  const [focus, setFocus] = useState(selected ?? COLS + 1)
   const [size, setSize] = useState({ width: 0, height: 0, dpr: 1 })
   const preview = useMemo(() => {
-    if (!tool || mini || hover === null || towers.some((t) => t.cell === hover)) return null
+    if (!tool || mini || (hover === null && !stroke.length)) return null
+    const cells = (stroke.length ? stroke : [hover!]).filter((c) => !towers.some((t) => t.cell === c))
+    if (!cells.length) return null
     try {
-      return routes([...towers, { kind: tool, cell: hover, tier: 1 }])
+      return routes([...towers, ...cells.map((cell) => ({ kind: tool, cell, tier: 1 as const }))], arena)
     } catch {
       return null
     }
-  }, [tool, mini, hover, towers])
+  }, [tool, mini, hover, towers, stroke, arena])
+  const previewLength = preview ? preview[gate].length - 1 : null
+  useEffect(() => {
+    onPreview?.(previewLength)
+  }, [onPreview, previewLength])
+  useEffect(() => {
+    drag.current = null
+    setStroke([])
+    markHover(null)
+  }, [tool, arena, gate])
   const activePath = (preview ?? paths)[gate]
   const activeCell = lane?.path ?? activePath
   const markHover = useCallback((cell: number | null) => {
@@ -313,7 +329,7 @@ export function Board({
           ctx.stroke()
         }
       // Out-of-play piers at the entrance rows and outlet, integrated into the tile grid.
-      for (const c of [1, 5]) {
+      for (const c of gates) {
         const p = cellCenter(c)
         ctx.fillStyle = 'rgba(8,23,34,.45)'
         ctx.beginPath()
@@ -363,8 +379,8 @@ export function Board({
       }
       // Entrance buoys and the shared outlet beacon.
       for (const [cell, active, label] of [
-        [1, gate === 0, 'W'],
-        [5, gate === 1, 'E'],
+        [gates[0], gate === 0, 'W'],
+        [gates[1], gate === 1, 'E'],
       ] as const) {
         const p = cellCenter(cell)
         ctx.fillStyle = active ? '#9affdf' : '#c2a66f'
@@ -380,7 +396,7 @@ export function Board({
         ctx.textBaseline = 'middle'
         ctx.fillText(label, p.x, p.y)
       }
-      const ex = cellCenter(87)
+      const ex = cellCenter(exit)
       ctx.fillStyle = 'rgba(255,197,116,.22)'
       ctx.beginPath()
       ctx.arc(ex.x, ex.y, 0.31, 0, Math.PI * 2)
@@ -416,7 +432,7 @@ export function Board({
       if (currentHover !== null && !mini) {
         const x = currentHover % COLS,
           y = Math.floor(currentHover / COLS),
-          valid = !tool || (y > 0 && y < 12 && !!preview)
+          valid = !tool || (y > 0 && y < ROWS - 1 && !!preview)
         ctx.fillStyle = valid ? 'rgba(111,255,211,.13)' : 'rgba(255,106,94,.16)'
         ctx.fillRect(x + 0.06, y + 0.06, 0.88, 0.88)
         ctx.strokeStyle = valid ? '#91ffdb' : '#ff806f'
@@ -424,8 +440,16 @@ export function Board({
         ctx.setLineDash([0.12, 0.07])
         ctx.strokeRect(x + 0.08, y + 0.08, 0.84, 0.84)
         ctx.setLineDash([])
-        if (tool && valid) drawTower(ctx, { cell: currentHover, kind: tool, tier: 1 }, x, y, false, false)
+        if (tool && valid && !stroke.length)
+          drawTower(ctx, { cell: currentHover, kind: tool, tier: 1 }, x, y, false, false)
       }
+      if (tool && stroke.length)
+        for (const cell of stroke) {
+          if (towers.some((t) => t.cell === cell)) continue
+          ctx.fillStyle = preview ? 'rgba(105,255,198,.32)' : 'rgba(255,80,70,.38)'
+          ctx.fillRect(cell % COLS, Math.floor(cell / COLS), 1, 1)
+          drawTower(ctx, { kind: tool, cell, tier: 1 }, cell % COLS, Math.floor(cell / COLS), false, false)
+        }
       for (const tower of towers)
         drawTower(ctx, tower, tower.cell % COLS, Math.floor(tower.cell / COLS), selected === tower.cell, mini)
       if (lane) {
@@ -496,7 +520,23 @@ export function Board({
     }
     render(performance.now())
     return () => cancelAnimationFrame(frameRef.current)
-  }, [towers, paths, gate, lane, tick, selected, tool, showPaths, mini, paused, size, hover, preview])
+  }, [
+    towers,
+    paths,
+    gate,
+    lane,
+    tick,
+    selected,
+    tool,
+    showPaths,
+    mini,
+    paused,
+    size,
+    hover,
+    preview,
+    stroke,
+    arena,
+  ])
 
   const getCell = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const r = event.currentTarget.getBoundingClientRect()
@@ -504,13 +544,47 @@ export function Board({
     const y = Math.floor(((event.clientY - r.top) / r.height) * ROWS)
     return x >= 0 && x < COLS && y >= 0 && y < ROWS ? y * COLS + x : null
   }
-  const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => markHover(getCell(event))
+  // Fill skipped cells even when the browser coalesces fast pointer moves.
+  const extend = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const d = drag.current,
+      cell = getCell(event)
+    markHover(cell)
+    if (!d || d.id !== event.pointerId || cell === null) return
+    const prev = d.cells[d.cells.length - 1]
+    if (prev === cell) return
+    const x = prev % COLS,
+      y = Math.floor(prev / COLS),
+      dx = (cell % COLS) - x,
+      dy = Math.floor(cell / COLS) - y
+    const n = Math.max(Math.abs(dx), Math.abs(dy))
+    for (let i = 1; i <= n; i++)
+      d.cells.push(Math.round(y + (dy * i) / n) * COLS + Math.round(x + (dx * i) / n))
+    setStroke([...new Set(d.cells)])
+  }
+  const cancelDrag = () => {
+    drag.current = null
+    setStroke([])
+    markHover(null)
+  }
+  const finish = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drag.current || event.pointerId !== drag.current.id) return
+    extend(event)
+    const cells = [...new Set(drag.current.cells)]
+    cancelDrag()
+    if (cells.length === 1) onCell?.(cells[0])
+    else onStroke?.(cells)
+  }
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (mini) return
+    if (mini || !event.isPrimary || event.button !== 0) return
     const cell = getCell(event)
     if (cell === null) return
     setFocus(cell)
-    onCell?.(cell)
+    if (tool && onStroke && !towers.some((t) => t.cell === cell)) {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      drag.current = { id: event.pointerId, cells: [cell] }
+      setStroke([cell])
+      markHover(cell)
+    } else onCell?.(cell)
   }
   const onKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (mini) return
@@ -535,14 +609,23 @@ export function Board({
   const focused = focus % COLS,
     focusedRow = Math.floor(focus / COLS)
   return (
-    <div className={`tg-board${mini ? ' tg-board-mini' : ''}`} style={{ aspectRatio: '7 / 13' }}>
+    <div className={`tg-board${mini ? ' tg-board-mini' : ''}`} style={{ aspectRatio: COLS + ' / ' + ROWS }}>
       <canvas
         ref={canvasRef}
         className="tg-sea-canvas"
         role="grid"
-        aria-label={mini ? 'Miniature tidal canal board' : 'Tidal canal board, 7 columns by 13 rows'}
+        aria-label={
+          mini
+            ? 'Miniature tidal canal board'
+            : 'Tidal canal board, ' + COLS + ' columns by ' + ROWS + ' rows'
+        }
         tabIndex={mini ? -1 : 0}
-        onPointerMove={onPointerMove}
+        onPointerMove={extend}
+        onPointerUp={finish}
+        onPointerCancel={cancelDrag}
+        onLostPointerCapture={() => {
+          if (drag.current) cancelDrag()
+        }}
         onPointerLeave={() => markHover(null)}
         onPointerDown={onPointerDown}
         onKeyDown={onKeyDown}

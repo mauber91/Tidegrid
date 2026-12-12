@@ -3134,3 +3134,67 @@ button {
     flex-shrink: 0;
   }
 }
+
+/* Keep the live route readout visible at touch sizes. */
+.tg-layout-choice {
+  grid-template-columns: repeat(3, 1fr);
+}
+.tg-modal .tg-segment button {
+  font-size: 12px;
+  font-weight: 600;
+}
+.tg-board-frame.tg-wide {
+  width: clamp(240px, calc((100dvh - 350px) * 0.6 + 12px), 460px);
+  max-width: 99%;
+}
+.tg-trip {
+  position: absolute;
+  inset: auto 2px 0;
+  height: 26px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  font: 11px var(--tg-mono);
+  color: #c7dfdf;
+  white-space: nowrap;
+}
+.tg-trip b {
+  color: var(--tg-mint);
+}
+.tg-trip .tg-pressure {
+  color: #ffd28a;
+}
+.tg-board-frame .tg-board-legend {
+  display: none;
+}
+.tg-tool-toast {
+  bottom: auto;
+  top: 0px;
+  height: 25px;
+  pointer-events: none;
+}
+.tg-tool-toast button {
+  pointer-events: auto;
+}
+@media (min-width: 851px) and (max-height: 820px) {
+  .tg-board-frame.tg-wide {
+    width: clamp(216px, calc((100dvh - 283px) * 0.6 + 12px), 392px);
+  }
+}
+@media (max-width: 620px) {
+  .tg-board-frame.tg-wide {
+    width: min(calc((100dvh - 340px) * 0.6 + 20px), 100%);
+    min-width: 210px;
+  }
+  .tg-trip {
+    font-size: 10px;
+    gap: 6px;
+  }
+}
+@media (max-height: 760px) {
+  .tg-trip {
+    font-size: 9px;
+    gap: 5px;
+  }
+}
