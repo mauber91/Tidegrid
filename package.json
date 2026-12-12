@@ -19,7 +19,8 @@
     "format": "prettier --write apps packages tests *.ts",
     "balance": "node --import tsx packages/content/balance.ts",
     "e2e": "playwright test",
-    "verify": "npm run check && npm test && npm run build"
+    "verify": "npm run check && npm test && npm run build",
+    "test:room": "node --import tsx tools/room-smoke.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.6",
