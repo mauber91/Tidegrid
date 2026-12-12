@@ -29,6 +29,8 @@ Visit [localhost:3000](http://localhost:3000). For hot reload, leave the server 
 
 Open **Play modes** (tap the Tidegrid logo on mobile) and select **Empty** for a blank board or **Classic** for a three-Beacon start. Both layouts and **Zigzag** work at either size. The 7 × 13 compact board starts with 100 credits. Select **New practice match** to apply your settings.
 
+Tap the rival captain to inspect their canal. On phones, use **Build** and **Send** to open each panel and **Canal** to return to the board.
+
 The route readout shows the active gate's distance, skiff travel time before slows and time gained over open water. Local play has no fixed route-length cap. Waves can run beyond 22 seconds to resolve longer trips. Starting in round two of practice, each 16 extra tiles add a neutral skiff, up to three. The channel lab keeps its fixed six-boat scenarios.
 
 Use the Tidegrid logo or **Play modes** to choose a new practice match, a lab scenario or a private room on the server. On a phone use the Build, Canal and Send tabs. A tap on an open tile with a selected tool places it immediately. Undo reverses a draft edit.

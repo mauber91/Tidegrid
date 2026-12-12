@@ -20,105 +20,67 @@ function drawTower(
   ctx.translate(x + 0.5, y + 0.53)
   const s = mini ? 0.78 : 1
   ctx.scale(s, s)
-  ctx.shadowColor = tower.kind === 'eddy' ? '#65eacb' : '#071d2b'
-  ctx.shadowBlur = 0.18
-  ctx.shadowOffsetY = 0.1
-  // Stone foundation and brass lower ring
-  ctx.fillStyle = '#193d4a'
-  ctx.beginPath()
-  ctx.ellipse(0, 0.23, 0.34, 0.18, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#45a99c'
-  ctx.beginPath()
-  ctx.ellipse(0, 0.17, 0.31, 0.15, 0, 0, Math.PI * 2)
-  ctx.fill()
-  if (tower.kind === 'post') {
-    ctx.fillStyle = '#c5a878'
+  // Small silhouettes stay distinct even on the 15-column phone layout.
+  const disc = (y: number, rx: number, ry: number, color: string, outline = true) => {
     ctx.beginPath()
-    ctx.roundRect(-0.13, -0.3, 0.26, 0.48, 0.04)
+    ctx.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fillStyle = color
     ctx.fill()
-    ctx.fillStyle = '#e1c693'
-    ctx.beginPath()
-    ctx.moveTo(-0.2, -0.3)
-    ctx.lineTo(0, -0.48)
-    ctx.lineTo(0.2, -0.3)
-    ctx.closePath()
-    ctx.fill()
-  } else if (tower.kind === 'beacon') {
-    ctx.fillStyle = '#c9d8c8'
-    ctx.beginPath()
-    ctx.moveTo(-0.18, 0.13)
-    ctx.lineTo(-0.13, -0.29)
-    ctx.lineTo(0.13, -0.29)
-    ctx.lineTo(0.18, 0.13)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = '#fa7454'
-    ctx.fillRect(-0.14, -0.13, 0.28, 0.07)
-    ctx.fillRect(-0.16, 0.01, 0.32, 0.06)
-    ctx.fillStyle = '#f5d895'
-    ctx.fillRect(-0.17, -0.35, 0.34, 0.09)
-    ctx.fillStyle = '#ffedb3'
-    ctx.beginPath()
-    ctx.arc(0, -0.39, 0.1, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.shadowColor = '#80ffe0'
-    ctx.shadowBlur = 7
-    ctx.strokeStyle = '#a6ffe9'
-    ctx.lineWidth = 0.035
-    ctx.beginPath()
-    ctx.arc(0, -0.39, 0.16, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.shadowBlur = 0
-    ctx.fillStyle = '#ddf7e9'
-    ctx.beginPath()
-    ctx.moveTo(-0.02, -0.39)
-    ctx.lineTo(-0.46, -0.52)
-    ctx.lineTo(-0.02, -0.48)
-    ctx.closePath()
-    ctx.fill()
-  } else if (tower.kind === 'chime') {
-    ctx.fillStyle = '#91aeb0'
-    ctx.beginPath()
-    ctx.moveTo(-0.19, 0.14)
-    ctx.lineTo(-0.16, -0.27)
-    ctx.lineTo(0.16, -0.27)
-    ctx.lineTo(0.19, 0.14)
-    ctx.closePath()
-    ctx.fill()
-    ctx.strokeStyle = '#e5d5a4'
-    ctx.lineWidth = 0.045
-    for (const dx of [-0.13, 0, 0.13]) {
-      ctx.beginPath()
-      ctx.moveTo(dx, -0.28)
-      ctx.lineTo(dx, -0.43)
-      ctx.stroke()
-      ctx.fillStyle = '#f6d68f'
-      ctx.beginPath()
-      ctx.arc(dx, -0.45, 0.055, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.fillStyle = '#f1d69b'
-    ctx.fillRect(-0.22, -0.31, 0.44, 0.07)
-  } else {
-    ctx.fillStyle = '#1b6470'
-    ctx.beginPath()
-    ctx.ellipse(0, -0.06, 0.23, 0.28, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = '#72f1d3'
-    ctx.lineWidth = 0.055
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath()
-      ctx.ellipse(0, -0.06, 0.13 + i * 0.07, 0.19 + i * 0.08, 0, 0.1, 2.7)
-      ctx.stroke()
-    }
-    ctx.fillStyle = '#b7fff0'
-    ctx.beginPath()
-    ctx.arc(0, -0.08, 0.07, 0, Math.PI * 2)
-    ctx.fill()
+    if (outline) ctx.stroke()
   }
-  ctx.shadowBlur = 0
-  ctx.shadowOffsetY = 0
+  const shape = (color: string, ...points: number[]) => {
+    ctx.beginPath()
+    ctx.moveTo(points[0], points[1])
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1])
+    ctx.closePath()
+    ctx.fillStyle = color
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.strokeStyle = '#112e4e'
+  ctx.lineWidth = 0.065
+  ctx.lineJoin = 'round'
+  disc(0.26, 0.48, 0.19, '#00477999', false)
+  if (tower.kind === 'post') {
+    ctx.strokeStyle = '#522f33'
+    ctx.fillStyle = '#ae5223'
+    ctx.beginPath()
+    ctx.roundRect(-0.4, -0.21, 0.8, 0.54, 0.14)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#ee8732'
+    ctx.fillRect(-0.31, -0.17, 0.19, 0.42)
+    ctx.fillRect(0.03, -0.17, 0.18, 0.42)
+    disc(-0.21, 0.4, 0.21, '#ffd47a')
+    disc(-0.21, 0.225, 0.106, '#d57b32', false)
+    disc(-0.21, 0.14, 0.06, '#ffe7a4', false)
+    ctx.fillStyle = '#29445e'
+    ctx.fillRect(-0.41, 0.05, 0.82, 0.12)
+    ctx.fillStyle = '#d7eaf3'
+    ctx.fillRect(-0.24, 0.07, 0.12, 0.06)
+  } else {
+    disc(0.22, 0.45, 0.18, '#41668b')
+    disc(0.15, 0.45, 0.17, '#b6dce9')
+    if (tower.kind === 'beacon') {
+      shape('#fffdf1', -0.29, 0.16, -0.2, -0.28, 0.2, -0.28, 0.29, 0.16)
+      ctx.fillStyle = '#ff4237'
+      ctx.fillRect(-0.23, -0.15, 0.46, 0.14)
+      shape('#fff678', -0.225, -0.27, -0.225, -0.51, 0.225, -0.51, 0.225, -0.27)
+      shape('#ff5142', -0.33, -0.5, 0, -0.75, 0.33, -0.5)
+      ctx.fillStyle = '#183454'
+      ctx.fillRect(-0.07, 0.05, 0.14, 0.14)
+    } else if (tower.kind === 'chime') {
+      disc(0.12, 0.12, 0.11, '#ff9216')
+      disc(-0.45, 0.09, 0.14, '#ffd644')
+      shape('#ffc02a', -0.37, 0.03, -0.24, -0.14, -0.2, -0.36, 0, -0.48, 0.2, -0.36, 0.24, -0.14, 0.37, 0.03)
+      ctx.fillStyle = '#fff89b'
+      ctx.fillRect(-0.14, -0.3, 0.09, 0.22)
+    } else {
+      shape('#8546e1', -0.36, 0.13, -0.26, -0.19, 0.26, -0.19, 0.36, 0.13)
+      shape('#a4fbff', 0, -0.66, 0.3, -0.32, 0, 0.03, -0.3, -0.32)
+      shape('#41c4ff', -0.29, -0.32, 0.29, -0.32, 0, 0.03)
+    }
+  }
   if (tower.tier === 2) {
     ctx.strokeStyle = '#ffe8a5'
     ctx.lineWidth = 0.035
@@ -146,7 +108,7 @@ function drawBoat(
   mini: boolean,
   angle: number,
 ) {
-  const scale = mini ? 0.58 : 1
+  const scale = mini ? 0.85 : 1.2
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(angle + Math.sin(time / 480 + x) * 0.035)
@@ -163,7 +125,7 @@ function drawBoat(
   ctx.shadowBlur = hit ? 9 : 4
   if (hull === 'barge') ctx.scale(1.1, 1.5)
   if (hull === 'glider') ctx.scale(0.9, 0.72)
-  ctx.fillStyle = hull === 'barge' ? '#b54f4c' : hull === 'glider' ? '#ff8b5e' : '#f16a57'
+  ctx.fillStyle = hull === 'barge' ? '#b54f4c' : hull === 'glider' ? '#af6aff' : '#f16a57'
   ctx.beginPath()
   ctx.moveTo(-0.34, -0.15)
   ctx.lineTo(0.25, -0.15)
@@ -173,7 +135,10 @@ function drawBoat(
   ctx.lineTo(-0.25, 0)
   ctx.closePath()
   ctx.fill()
-  ctx.fillStyle = '#ffc18b'
+  ctx.strokeStyle = '#4c2039'
+  ctx.lineWidth = 0.058
+  ctx.stroke()
+  ctx.fillStyle = '#ffe591'
   ctx.beginPath()
   ctx.moveTo(-0.12, -0.09)
   ctx.lineTo(0.17, -0.09)
@@ -299,23 +264,24 @@ export function Board({
       ctx.setTransform(size.dpr * cw, 0, 0, size.dpr * ch, 0, 0)
       // Deep blue water with a gentle vertical current and animated reflected ribbons.
       const ocean = ctx.createLinearGradient(0, 0, COLS, ROWS)
-      ocean.addColorStop(0, '#103c50')
-      ocean.addColorStop(0.46, '#0d3448')
-      ocean.addColorStop(1, '#09283d')
+      ocean.addColorStop(0, '#13acd3')
+      ocean.addColorStop(0.46, '#0e95c8')
+      ocean.addColorStop(1, '#0a7eb9')
       ctx.fillStyle = ocean
       ctx.fillRect(0, 0, COLS, ROWS)
       for (let row = 0; row < ROWS; row++)
         for (let col = 0; col < COLS; col++) {
           const x = col,
             y = row
-          ctx.fillStyle = (row + col) % 2 ? 'rgba(66,156,161,.055)' : 'rgba(4,26,42,.1)'
+          ctx.fillStyle = (row + col) % 2 ? 'rgba(119,247,255,.21)' : 'rgba(1,78,145,.06)'
           ctx.fillRect(x, y, 1, 1)
-          ctx.strokeStyle = 'rgba(116,217,210,.15)'
+          ctx.strokeStyle = 'rgba(111,239,255,.16)'
           ctx.lineWidth = 0.012
           ctx.strokeRect(x + 0.035, y + 0.035, 0.93, 0.93)
           const phase = timestamp / 1700 + row * 0.58 + col * 0.28
-          ctx.strokeStyle = 'rgba(145,227,218,.095)'
-          ctx.lineWidth = 0.018
+          ctx.strokeStyle = 'rgba(171,249,255,.22)'
+          if ((col * 7 + row * 11) % 5 !== 0) continue
+          ctx.lineWidth = 0.05
           ctx.beginPath()
           ctx.moveTo(x + 0.12, y + 0.27 + Math.sin(phase) * 0.035)
           ctx.bezierCurveTo(
@@ -338,18 +304,18 @@ export function Board({
       }
       const drawPath = (path: number[], active: boolean, faint = false) => {
         if (path.length < 2) return
-        linePath(ctx, path, active ? 0.18 : 0.105)
+        linePath(ctx, path, active ? 0.57 : 0.25)
         ctx.strokeStyle = active
-          ? 'rgba(60,239,190,.22)'
+          ? 'rgba(0,67,132,.53)'
           : faint
-            ? 'rgba(157,203,208,.11)'
+            ? 'rgba(7,65,128,.18)'
             : 'rgba(178,226,220,.2)'
         ctx.setLineDash([])
         ctx.stroke()
-        linePath(ctx, path, active ? 0.043 : 0.026)
-        ctx.strokeStyle = active ? '#9affdf' : 'rgba(184,223,222,.4)'
-        ctx.setLineDash(active ? [0.15, 0.12] : [0.045, 0.11])
-        ctx.lineDashOffset = active ? -timestamp / 260 : 0
+        linePath(ctx, path, active ? 0.105 : 0.055)
+        ctx.strokeStyle = active ? '#f2fffa' : 'rgba(213,250,255,.58)'
+        ctx.setLineDash(active ? [0.26, 0.27] : [0.09, 0.19])
+        ctx.lineDashOffset = active ? -timestamp / 490 : 0
         ctx.stroke()
         ctx.setLineDash([])
         if (active && !mini)
@@ -362,7 +328,8 @@ export function Board({
             ctx.save()
             ctx.translate(p.x, p.y)
             ctx.rotate(Math.atan2(dy, dx))
-            ctx.fillStyle = 'rgba(205,255,238,.72)'
+            ctx.scale(2.6, 2.6)
+            ctx.fillStyle = '#fbffff'
             ctx.beginPath()
             ctx.moveTo(0.11, 0)
             ctx.lineTo(-0.035, -0.07)
@@ -383,34 +350,37 @@ export function Board({
         [gates[1], gate === 1, 'E'],
       ] as const) {
         const p = cellCenter(cell)
-        ctx.fillStyle = active ? '#9affdf' : '#c2a66f'
+        ctx.fillStyle = active ? '#ffdb31' : '#a2dff0'
         ctx.shadowColor = active ? '#6fffd2' : '#e5c988'
         ctx.shadowBlur = active ? 0.26 : 0.08
         ctx.beginPath()
-        ctx.arc(p.x, p.y, 0.29, 0, Math.PI * 2)
+        ctx.arc(p.x, p.y, 0.427, 0, Math.PI * 2)
         ctx.fill()
+        ctx.strokeStyle = '#133b66'
+        ctx.lineWidth = 0.08
+        ctx.stroke()
         ctx.shadowBlur = 0
         ctx.fillStyle = '#092638'
-        ctx.font = 'bold .32px sans-serif'
+        ctx.font = 'bold .54px sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillText(label, p.x, p.y)
       }
       const ex = cellCenter(exit)
-      ctx.fillStyle = 'rgba(255,197,116,.22)'
+      ctx.fillStyle = '#133963'
       ctx.beginPath()
-      ctx.arc(ex.x, ex.y, 0.31, 0, Math.PI * 2)
+      ctx.arc(ex.x, ex.y, 0.46, 0, Math.PI * 2)
       ctx.fill()
-      ctx.fillStyle = '#ffd28a'
+      ctx.fillStyle = '#fff9dc'
       ctx.beginPath()
       ctx.arc(ex.x, ex.y, 0.11, 0, Math.PI * 2)
       ctx.fill()
-      ctx.strokeStyle = '#ffcf75'
-      ctx.lineWidth = 0.038
+      ctx.strokeStyle = '#ffcd39'
+      ctx.lineWidth = 0.118
       ctx.beginPath()
       ctx.arc(ex.x, ex.y, 0.3, 0, 2 * Math.PI)
       ctx.stroke()
-      ctx.fillStyle = '#ffcf75'
+      ctx.fillStyle = '#ffcd39'
       for (const direction of [-1, 1]) ctx.fillRect(ex.x + direction * 0.39 - 0.035, ex.y - 0.22, 0.07, 0.44)
       // Tower attack radius and the ghost placement preview.
       if (selected !== undefined && !mini) {
@@ -418,7 +388,7 @@ export function Board({
         if (t && RADIUS[t.kind]) {
           const p = cellCenter(t.cell)
           ctx.fillStyle = 'rgba(101,239,207,.055)'
-          ctx.strokeStyle = 'rgba(142,255,224,.36)'
+          ctx.strokeStyle = 'rgba(220,255,188,.94)'
           ctx.lineWidth = 0.025
           ctx.setLineDash([0.08, 0.07])
           ctx.beginPath()

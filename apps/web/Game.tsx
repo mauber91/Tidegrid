@@ -1,13 +1,11 @@
+import { Captain, Coin, TowerGlyph, BoatGlyph } from './HarborArt.tsx'
 import { boardSize, TICKS } from '../../packages/shared/index.ts'
 import { routes, extraSkiffs } from '../../packages/simulation/index.ts'
 import { useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
 import {
   Anchor,
-  ArrowDownRight,
   ArrowLeft,
   ArrowRight,
-  AudioLines,
   BadgeHelp,
   Bot,
   Check,
@@ -18,12 +16,10 @@ import {
   Crown,
   Crosshair,
   FastForward,
-  Flag,
   FlaskConical,
   Gauge,
   Heart,
   Info,
-  LockKeyhole,
   Minus,
   Pause,
   Play,
@@ -31,8 +27,6 @@ import {
   RotateCcw,
   Settings2,
   Shield,
-  Ship,
-  Sparkles,
   Swords,
   Timer,
   Trash2,
@@ -76,71 +70,6 @@ const pct = (n: number, d: number) => (d ? Math.max(0, Math.min(100, (n / d) * 1
 const credits = (n: number) => `${Math.floor(n).toString().padStart(2, '0')}`
 const cellXY = (cell: number, cols: number) => `R${Math.floor(cell / cols) + 1} · C${(cell % cols) + 1}`
 
-function TowerGlyph({ kind, size = 32 }: { kind: Kind; size?: number }) {
-  const color =
-    kind === 'beacon' ? '#f2c66d' : kind === 'chime' ? '#fa8275' : kind === 'eddy' ? '#70c7d9' : '#7fe0c3'
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      {kind === 'beacon' && (
-        <>
-          <path d="M24 7 31 20H17L24 7Z" fill={color} />
-          <path d="M14 23h20l-3 14H17l-3-14Z" fill={color} opacity=".78" />
-          <path
-            d="M10 20 5 16m33 4 5-4M9 31H4m40 0h-5"
-            stroke={color}
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </>
-      )}
-      {kind === 'chime' && (
-        <>
-          <path d="M13 32h22l-3-7V17a8 8 0 0 0-16 0v8l-3 7Z" fill={color} opacity=".9" />
-          <path
-            d="M20 36a4 4 0 0 0 8 0M7 14l4 2m30-2-4 2"
-            stroke={color}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-        </>
-      )}
-      {kind === 'eddy' && (
-        <>
-          <path d="M8 25c0-8 8-14 16-14s16 6 16 14-8 14-16 14S8 33 8 25Z" stroke={color} strokeWidth="3" />
-          <path d="M15 25c0-4 4-7 9-7s9 3 9 7-4 7-9 7-9-3-9-7Z" fill={color} opacity=".48" />
-          <circle cx="24" cy="25" r="3" fill={color} />
-        </>
-      )}
-      {kind === 'post' && (
-        <>
-          <path d="M17 11h14l4 26H13l4-26Z" fill={color} opacity=".85" />
-          <path d="M15 18h18M14 29h20" stroke="#10252d" strokeWidth="2" opacity=".55" />
-          <path d="m8 10 4-4m28 4-4-4" stroke={color} strokeWidth="2" strokeLinecap="round" />
-        </>
-      )}
-    </svg>
-  )
-}
-function BoatGlyph({ hull = 'skiff', size = 30 }: { hull?: string; size?: number }) {
-  const isBarge = hull === 'barge',
-    isGlider = hull === 'glider'
-  return (
-    <svg width={size} height={size * 0.78} viewBox="0 0 54 42" fill="none" aria-hidden="true">
-      <path
-        d={isBarge ? 'M7 22h40l-7 13H14L7 22Z' : 'M8 22h38L36 34H18L8 22Z'}
-        fill={isBarge ? '#f38b78' : isGlider ? '#79d5c1' : '#f2c66d'}
-      />
-      <path d={isBarge ? 'M20 20V9h15v11' : 'M21 21V10h12v11'} fill="#d7e6df" />
-      <path
-        d="M4 38c6-3 10-3 16 0s10 3 16 0 10-3 14 0"
-        stroke="#70c7d9"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
 function Tag({ children, tone = '' }: { children: React.ReactNode; tone?: string }) {
   return <span className={`tg-tag ${tone}`}>{children}</span>
 }
@@ -165,7 +94,7 @@ export function Game(p: GameProps) {
     [labLayout, setLabLayout] = useState<'A' | 'B' | 'C' | 'empty'>('C'),
     [labGate, setLabGate] = useState<Gate>(0)
   const [sound, setSound] = useState(true),
-    [showRival, setShowRival] = useState(true),
+    [showRival, setShowRival] = useState(false),
     [copied, setCopied] = useState(false),
     [mobileTab, setMobileTab] = useState<'build' | 'board' | 'send'>('board')
   const me = p.state.seats[p.me] ?? p.state.seats[0]
@@ -194,11 +123,13 @@ export function Game(p: GameProps) {
   useEffect(() => {
     setTool(null)
     setSelected(null)
+    setShowRival(false)
     setMobileTab('board')
   }, [p.mode, p.state.phase, p.state.round, p.future, me.arena])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        setShowRival(false)
         setModal(null)
         setTool(null)
         setSelected(null)
@@ -243,7 +174,7 @@ export function Game(p: GameProps) {
     if (towerAt(cell)) {
       setTool(null)
       setSelected(cell)
-      if (matchMedia('(max-width:620px)').matches) setMobileTab('build')
+      if (matchMedia('(max-width:959px)').matches) setMobileTab('build')
       return
     }
     if (tool) {
@@ -309,41 +240,24 @@ export function Game(p: GameProps) {
     setModal(null)
   }
   const playerName = (seat: Seat | undefined) => seat?.name || 'Waiting for rival'
-  const statusLabel =
-    p.state.phase === 'lobby'
-      ? 'LOBBY'
-      : p.state.phase === 'plan'
-        ? 'PLANNING'
-        : p.state.phase === 'combat'
-          ? 'LIVE WAVE'
-          : 'MATCH COMPLETE'
-  const shellStyle = { '--seat-color': p.me === 0 ? '#7fe0c3' : '#fa8275' } as CSSProperties
   const canEdit = (planning || p.future) && me.hp > 0
   return (
     <main
       className={`tg-shell ${mobileTab === 'build' ? 'mobile-build' : mobileTab === 'send' ? 'mobile-send' : ''}`}
-      style={shellStyle}
     >
       <header className="tg-topbar">
         <button className="tg-brand" onClick={() => setModal('welcome')} aria-label="Tidegrid home">
           <span className="tg-brand-mark">
-            <Waves size={18} />
+            <Anchor size={24} />
           </span>
-          <span>TIDEGRID</span>
-          <small>
-            <ChevronDown size={14} />
-          </small>
+          <span>
+            TIDE<b>GRID</b>
+          </span>
         </button>
         <div className="tg-matchline">
-          <div className="tg-pulse" />
-          <span>{statusLabel}</span>
-          <b>·</b>
-          <span>ROUND {String(Math.max(1, p.state.round)).padStart(2, '0')}</span>
-          <span className="tg-divider" />
-          <span className="tg-weather">
-            <span>GATE</span>
-            <b>{shownGate === 0 ? 'WEST' : 'EAST'}</b>
-            <ArrowDownRight size={13} />
+          <span>
+            Round {Math.max(1, p.state.round)}
+            {p.mode !== 'lab' && <small> / 16</small>}
           </span>
         </div>
         <div className="tg-top-actions">
@@ -359,7 +273,7 @@ export function Game(p: GameProps) {
             </button>
           )}
           <button
-            className="tg-icon-btn"
+            className="tg-icon-btn tg-sound"
             aria-label={sound ? 'Mute sounds' : 'Enable sounds'}
             onClick={() => emitSound(!sound)}
           >
@@ -373,217 +287,191 @@ export function Game(p: GameProps) {
           </button>
         </div>
       </header>
-      <section className="tg-tactical-bar">
-        <div className="tg-player-chip">
-          <div className="tg-avatar you">
-            <Anchor size={15} />
-          </div>
-          <div>
-            <small>YOUR FLEET</small>
-            <strong>{playerName(me)}</strong>
-          </div>
-          {me?.bot && (
-            <Tag>
-              <Bot size={10} /> BOT
-            </Tag>
-          )}
-        </div>
-        <div className="tg-stat">
-          <Heart size={15} className="heart-icon" />
-          <div>
-            <small>INTEGRITY</small>
-            <b>
-              {me?.hp ?? 0}
-              <i> / 12</i>
-            </b>
-          </div>
-          <Meter value={me?.hp ?? 0} max={maxHP} tone={(me?.hp ?? 0) <= 4 ? 'coral' : 'mint'} />
-        </div>
-        <div className="tg-stat wallet">
-          <Coins size={15} />
-          <div>
-            <small>AVAILABLE</small>
-            <b>
-              {credits(available)} <i>CR</i>
-            </b>
-          </div>
-          <span className="tg-stat-sub">{p.quote.ok ? `+${p.quote.bonus} next round` : p.quote.error}</span>
-        </div>
-        <div className="tg-round-card">
-          <span className="tg-round-icon">
-            <Timer size={15} />
-          </span>
-          <div>
-            <small>{combat ? 'WAVE LIMIT' : 'NEXT LOCK'}</small>
-            <b>
-              {waiting
-                ? 'LOBBY'
-                : p.state.phase === 'finished'
-                  ? 'FINAL'
-                  : combat
-                    ? Math.ceil((waveTicks - p.state.tick) / 20) + 's'
-                    : p.paused
-                      ? 'UNTIMED'
-                      : Math.ceil((160 - p.state.tick) / 20) + 's'}
-            </b>
-          </div>
-        </div>
-        <div className="tg-tactical-tail">
-          <span className={`tg-connection ${p.mode === 'online' ? 'online' : ''}`} />
-          {p.status || (p.mode === 'online' ? 'LINK STABLE' : 'LOCAL SIMULATION')}
-        </div>
-      </section>
+      {mobileTab !== 'board' && (
+        <button
+          aria-label="Return to canal"
+          className="tg-sheet-shade"
+          onClick={() => setMobileTab('board')}
+        />
+      )}
       <div className="tg-main-layout">
-        <aside className={`tg-panel tg-build-panel ${mobileTab === 'build' ? 'mobile-visible' : ''}`}>
-          <div className="tg-panel-head">
-            <div>
-              <small>DEFENSE SYSTEMS</small>
-              <h2>
-                Build <span>your line</span>
-              </h2>
+        <div className="tg-side own">
+          <div className="tg-player-chip">
+            <div className="tg-avatar">
+              <Captain />
             </div>
-            <button className="tg-panel-close" onClick={() => setMobileTab('board')}>
-              <X size={15} />
-            </button>
-            <span className="tg-panel-index">01</span>
+            <strong>{playerName(me)}</strong>
+            <span className="tg-health">
+              <Heart fill="#ff5269" />
+              {me.hp}
+            </span>
+            <Meter value={me.hp} max={maxHP} tone="mint" />
           </div>
-          <p className="tg-panel-copy">Choose a tower, then tap or drag to build a wall.</p>
-          <div className="tg-tool-grid">
-            {kinds.map((k) => {
-              let item = towerInfo[k]
-              let cost = item.cost
-              let selectedTool = tool === k
-              return (
-                <button
-                  key={k}
-                  className={`tg-tool-card ${item.tint} ${selectedTool ? 'selected' : ''}`}
-                  onClick={() => {
-                    if (canEdit) {
-                      setTool(selectedTool ? null : k)
-                      setSelected(null)
-                      setMobileTab('board')
-                    }
-                  }}
-                  disabled={!canEdit}
-                  aria-pressed={selectedTool}
-                >
-                  <span className="tg-tool-art">
-                    <TowerGlyph kind={k} size={37} />
-                    {k === 'beacon' && <i className="tg-ring" />}
-                  </span>
-                  <span className="tg-tool-title">{item.name}</span>
-                  <span className="tg-tool-cost">
-                    <Coins size={11} />
-                    {cost} CR
-                  </span>
-                  <span className="tg-tool-description">{item.desc}</span>
-                  {selectedTool && (
-                    <span className="tg-selected-dot">
-                      <Check size={11} />
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-          {selectedTower && (
-            <div className="tg-inspector">
-              <div className="tg-inspector-icon">
-                <TowerGlyph kind={selectedTower.kind} size={29} />
-              </div>
-              <div className="tg-inspector-info">
-                <b>
-                  {towerInfo[selectedTower.kind].name} <small>{cellXY(selected!, cols)}</small>
-                </b>
-                <span>
-                  Tier {selectedTower.tier} ·{' '}
-                  {selectedTower.tier === 2 || selectedTower.kind === 'post'
-                    ? 'MAX LEVEL'
-                    : 'UPGRADE AVAILABLE'}
-                </span>
-              </div>
-              {selectedTower.kind !== 'post' && selectedTower.tier === 1 && (
-                <button className="tg-inspector-action" onClick={upgrade} disabled={!canEdit}>
-                  <ArrowUpRightIcon />
-                  {towerInfo[selectedTower.kind].upgrade} CR
-                </button>
-              )}
-              <button className="tg-trash" onClick={remove} aria-label="Sell structure" disabled={!canEdit}>
-                <Trash2 size={14} />
+          <aside className={`tg-panel tg-build-panel ${mobileTab === 'build' ? 'mobile-visible' : ''}`}>
+            <div className="tg-panel-head">
+              <h2>Build towers</h2>
+              <span
+                className="wallet"
+                aria-label={`${credits(available)} credits available`}
+                title="Available credits"
+              >
+                <Coin />
+                {credits(available)}
+              </span>
+              <button
+                aria-label="Close panel"
+                className="tg-panel-close"
+                onClick={() => setMobileTab('board')}
+              >
+                <X size={15} />
               </button>
             </div>
-          )}
-          {live && rival && (
-            <div className="tg-scout">
-              <div>
-                <small>RIVAL CANAL</small>
-                <strong>{rival.name}</strong>
-                <span>{rival.hp} integrity</span>
-                <span>{p.state.lanes[rivalIdx]?.kills ?? 0} stopped</span>
-                <span>{p.state.lanes[rivalIdx]?.leaks ?? 0} escaped</span>
-              </div>
-              <Board
-                arena={rival.arena}
-                towers={rival.towers}
-                paths={routes(rival.towers, rival.arena)}
-                lane={p.state.lanes[rivalIdx]}
-                tick={p.state.tick}
-                gate={p.state.gate}
-                mini
-                paused={p.paused}
-              />
+            <div className="tg-tool-grid">
+              {kinds.map((k) => {
+                let item = towerInfo[k]
+                let cost = item.cost
+                let selectedTool = tool === k
+                return (
+                  <button
+                    key={k}
+                    className={`tg-tool-card ${item.tint} ${selectedTool ? 'selected' : ''}`}
+                    onClick={() => {
+                      if (canEdit) {
+                        setTool(selectedTool ? null : k)
+                        setSelected(null)
+                        setMobileTab('board')
+                      }
+                    }}
+                    disabled={!canEdit}
+                    aria-pressed={selectedTool}
+                    title={item.desc}
+                  >
+                    <span className="tg-tool-art">
+                      <TowerGlyph kind={k} size={76} />
+                    </span>
+                    <span className="tg-tool-title">{item.name}</span>
+                    <span className="tg-tool-cost">
+                      <Coin />
+                      {cost}
+                    </span>
+                    <span className="tg-sr-only">{item.desc}</span>
+                    {selectedTool && (
+                      <span className="tg-selected-dot">
+                        <Check size={11} />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
             </div>
-          )}
-          <div className="tg-build-footer">
-            <div className="tg-build-hint">
-              <Crosshair size={14} />
-              <span>
-                {tool ? (
-                  <>
-                    Tap or drag to place <b>{towerInfo[tool].name}</b>
-                  </>
-                ) : (
-                  'Select a tower, then tap or drag to build'
+            {selectedTower && (
+              <div className="tg-inspector">
+                <div className="tg-inspector-icon">
+                  <TowerGlyph kind={selectedTower.kind} size={29} />
+                </div>
+                <div className="tg-inspector-info">
+                  <b>
+                    {towerInfo[selectedTower.kind].name} <small>{cellXY(selected!, cols)}</small>
+                  </b>
+                  <span>
+                    Tier {selectedTower.tier} ·{' '}
+                    {selectedTower.tier === 2 || selectedTower.kind === 'post'
+                      ? 'MAX LEVEL'
+                      : 'UPGRADE AVAILABLE'}
+                  </span>
+                </div>
+                {selectedTower.kind !== 'post' && selectedTower.tier === 1 && (
+                  <button
+                    className="tg-inspector-action"
+                    title="Upgrade tower"
+                    onClick={upgrade}
+                    disabled={!canEdit}
+                  >
+                    <ArrowUpRightIcon />
+                    {towerInfo[selectedTower.kind].upgrade} CR
+                  </button>
                 )}
-              </span>
-            </div>
-            <button
-              className={`tg-undo ${!p.canUndo ? 'disabled' : ''}`}
-              onClick={p.undo}
-              disabled={!p.canUndo || !canEdit}
-            >
-              <Undo2 size={14} />
-              <span>UNDO</span>
-            </button>
-          </div>
-          {p.state.seats.length > 2 && (
-            <div className="tg-roster">
-              {p.state.seats.map((s, i) => (
-                <span key={i}>
-                  <b>{s.name}</b>
-                  <i>{s.hp}♥</i>
+                <button className="tg-trash" onClick={remove} aria-label="Sell structure" disabled={!canEdit}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            )}
+            {live && rival && (
+              <div className="tg-scout">
+                <div>
+                  <small>RIVAL CANAL</small>
+                  <strong>{rival.name}</strong>
+                  <span>{rival.hp} integrity</span>
+                  <span>{p.state.lanes[rivalIdx]?.kills ?? 0} stopped</span>
+                  <span>{p.state.lanes[rivalIdx]?.leaks ?? 0} escaped</span>
+                </div>
+                <Board
+                  arena={rival.arena}
+                  towers={rival.towers}
+                  paths={routes(rival.towers, rival.arena)}
+                  lane={p.state.lanes[rivalIdx]}
+                  tick={p.state.tick}
+                  gate={p.state.gate}
+                  mini
+                  paused={p.paused}
+                />
+              </div>
+            )}
+            <div className="tg-build-footer">
+              <div className="tg-build-hint">
+                <Crosshair size={14} />
+                <span>
+                  {tool ? (
+                    <>{towerInfo[tool].desc}</>
+                  ) : live ? (
+                    'Watch the boats cross your canal.'
+                  ) : (
+                    'Pick a tower, then tap or drag to build.'
+                  )}
                 </span>
-              ))}
+              </div>
+              <button
+                className={`tg-undo ${!p.canUndo ? 'disabled' : ''}`}
+                onClick={p.undo}
+                disabled={!p.canUndo || !canEdit}
+              >
+                <Undo2 size={14} />
+                <span>UNDO</span>
+              </button>
             </div>
-          )}
-          <div className="tg-build-note">
-            <span className="tg-note-star">
-              <Sparkles size={13} />
-            </span>
-            <span>
-              <b>TACTICAL NOTE</b> Leave gaps at opposite ends. Place Beacons near bends so they cover more
-              than one pass.
-            </span>
-          </div>
-        </aside>
-
-        <section className="tg-center">
+            {p.state.seats.length > 2 && (
+              <div className="tg-roster">
+                {p.state.seats.map((s, i) => (
+                  <span key={i}>
+                    <b>{s.name}</b>
+                    <i>{s.hp}♥</i>
+                  </span>
+                ))}
+              </div>
+            )}
+          </aside>
+        </div>
+        <section className={`tg-center ${combat || p.mode === 'lab' ? 'expanded' : ''}`}>
           <div className="tg-board-heading">
+            {!live && (
+              <div aria-label={`${credits(available)} credits available`} className="tg-mobile-credit">
+                <Coin />
+                {credits(available)}
+              </div>
+            )}
+            {tool && (
+              <div className="tg-tool-toast">
+                <TowerGlyph kind={tool} size={20} />
+                <span>
+                  <b>{towerInfo[tool].name}</b> · Tap or drag
+                </span>
+                <button onClick={() => setTool(null)} aria-label="Cancel placement">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
             <div className="tg-board-title">
-              <span className="tg-board-kicker">
-                <span className="tg-live-dot" />
-                {live ? 'ACTIVE CHANNEL' : 'YOUR CANAL'}
-              </span>
+              <span className="tg-board-kicker">{shownGate === 0 ? 'West' : 'East'} gate</span>
               <h1>
                 {live
                   ? 'Wave in progress'
@@ -595,17 +483,19 @@ export function Game(p: GameProps) {
                         ? 'Spectating'
                         : 'Plan your defense'}
               </h1>
-              <p>
-                {live
-                  ? (myLane?.kills ?? 0) + ' stopped · ' + (myLane?.leaks ?? 0) + ' escaped'
-                  : p.future
-                    ? 'These changes apply at the next lock.'
-                    : waiting
-                      ? 'Share the room code and ready up.'
-                      : 'Leave gaps on opposite sides to force a zigzag.'}
-              </p>
+              {live && (
+                <p>
+                  {myLane?.kills ?? 0} stopped · {myLane?.leaks ?? 0} escaped
+                </p>
+              )}
             </div>
             <div className="tg-board-actions">
+              {(combat || (planning && !p.paused)) && (
+                <span className="tg-clock">
+                  <Timer size={16} />
+                  {Math.ceil(((combat ? waveTicks : 160) - p.state.tick) / 20)}s
+                </span>
+              )}
               {p.mode === 'lab' && !combat && (
                 <button className="tg-plain-button" onClick={() => setModal('lab')}>
                   <FlaskConical size={14} /> SCENARIO
@@ -644,17 +534,15 @@ export function Game(p: GameProps) {
                   {p.future ? 'LIVE CHANNEL' : 'NEXT ROUND'}
                 </button>
               )}
-              <button
-                className="tg-icon-btn board-help"
-                onClick={() => setModal('help')}
-                aria-label="Board controls"
-              >
-                <Info size={16} />
-              </button>
             </div>
           </div>
           {live && (
-            <div className="tg-wave-progress">
+            <div
+              className="tg-wave-progress"
+              role="progressbar"
+              aria-label="Wave progress"
+              aria-valuenow={Math.floor(waveProgress)}
+            >
               <div className="tg-wave-progress-fill" style={{ width: `${waveProgress}%` }} />
               <span>
                 WAVE {String(p.state.round).padStart(2, '0')}
@@ -663,23 +551,7 @@ export function Game(p: GameProps) {
             </div>
           )}
           <div className={`tg-canal-wrap ${live ? 'combat' : ''} ${p.future ? 'future' : ''}`}>
-            <div className="tg-board-side-label gate-label">
-              <span className={`gate-mark ${shownGate === 0 ? 'active' : ''}`} />
-              <small>{shownGate === 0 ? 'WEST GATE' : 'EAST GATE'}</small>
-              <i>{shownGate === 0 ? '01' : '02'}</i>
-            </div>
-            <div className="tg-gate-label-right">
-              <small>SHARED OUTLET</small>
-              <Flag size={12} />
-            </div>
             <div className={'tg-board-frame' + (cols === 15 ? ' tg-wide' : '')}>
-              <div className="tg-board-topline">
-                <span>WEST</span>
-                <span>
-                  {cols} × {rows}
-                </span>
-                <span>EAST</span>
-              </div>
               <div className="tg-board-canvas">
                 <Board
                   towers={live && !p.future ? (me?.towers ?? []) : p.draft.towers}
@@ -712,148 +584,85 @@ export function Game(p: GameProps) {
                   </span>
                 )}
               </div>
-              <div className="tg-board-legend">
-                <span>
-                  <i className="legend-solid" /> ACTIVE ROUTE
-                </span>
-                <span>
-                  <i className="legend-dashed" /> ALT. ROUTE
-                </span>
-                <span>
-                  <i className="legend-range" /> TOWER REACH
-                </span>
-                <span className="tg-board-coordinate">
-                  {cols}×{rows} · {shownGate === 0 ? 'WESTERN' : 'EASTERN'} APPROACH
-                </span>
-              </div>
-            </div>
-            <div className="tg-board-side-label outlet-label">
-              <span className="outlet-ring">
-                <span />
-              </span>
-              <small>EXIT</small>
-            </div>
-            {tool && (
-              <div className="tg-tool-toast">
-                <TowerGlyph kind={tool} size={20} />
-                <span>
-                  DRAG TO BUILD · <b>{towerInfo[tool].name.toUpperCase()}</b>
-                </span>
-                <button onClick={() => setTool(null)} aria-label="Cancel placement">
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-          </div>
-          <div className="tg-board-bottom">
-            <div className="tg-quick-tip">
-              <span className="tg-tip-symbol">✦</span>
-              <span>
-                {p.quote.ok ? (
-                  <>
-                    Open <b>· {paths[0]?.length ? paths[0].length - 1 : '—'} WEST</b> /{' '}
-                    <b>{paths[1]?.length ? paths[1].length - 1 : '—'} EAST</b> steps
-                  </>
-                ) : (
-                  <>
-                    <b>Route blocked</b> · {p.quote.error}
-                  </>
-                )}
-              </span>
-            </div>
-            <div className="tg-board-bottom-actions">
-              <button className="tg-text-btn" onClick={() => setShowRival(!showRival)}>
-                <ArrowLeft size={13} />
-                {showRival ? 'HIDE' : 'SHOW'} RIVAL
-              </button>
-              <span className="tg-bottom-sep" />
-              <button className="tg-text-btn" onClick={() => setModal('help')}>
-                <BadgeHelp size={13} /> HOW TO PLAY
-              </button>
             </div>
           </div>
         </section>
-
-        <aside className={`tg-panel tg-send-panel ${mobileTab === 'send' ? 'mobile-visible' : ''}`}>
-          <div className="tg-panel-head">
-            <div>
-              <small>OFFENSIVE MANIFEST</small>
-              <h2>
-                Send <span>the fleet</span>
-              </h2>
+        <div className="tg-side opponent">
+          <button
+            className="tg-opponent-chip"
+            aria-label={`Scout ${playerName(rival)}, ${rival?.hp ?? 0} integrity`}
+            title="Scout rival canal"
+            aria-expanded={showRival}
+            disabled={!rival}
+            onClick={() => setShowRival(!showRival)}
+          >
+            <div className="tg-avatar">
+              <Captain rival />
             </div>
-            <button className="tg-panel-close" onClick={() => setMobileTab('board')}>
-              <X size={15} />
-            </button>
-            <span className="tg-panel-index">02</span>
-          </div>
-          <p className="tg-panel-copy">
-            Queue a wave against {rival ? playerName(rival) : 'your rival'}. Purchases add future income.
-          </p>
-          <div className="tg-target-card">
-            <div className="tg-target-avatar">
-              <Ship size={15} />
-            </div>
-            <div className="tg-target-label">
-              <small>RECEIVING FROM YOU</small>
-              <b>{rival ? playerName(rival) : 'No rival yet'}</b>
-            </div>
-            <span className="tg-target-direction">
-              <ArrowRight size={15} />
+            <strong>
+              {playerName(rival)} <ChevronDown size={15} />
+            </strong>
+            <span className="tg-health">
+              <Heart fill="#ff5269" />
+              {rival?.hp ?? '–'}
             </span>
-          </div>
-          <div className="tg-manifest-label">
-            <span>AVAILABLE GROUPS</span>
-            <small>MAX 4 / ROUND</small>
-          </div>
-          <div className="tg-send-list">
-            {groups.map((g) => {
-              const item = groupInfo[g]
-              return (
-                <div className={`tg-send-option ${g}`} key={g}>
-                  <div className="tg-send-art">
-                    <BoatGlyph hull={item.hull.toLowerCase()} size={33} />
-                    <span>{item.count}</span>
-                  </div>
-                  <div className="tg-send-info">
-                    <b>{item.name}</b>
-                    <small>{item.desc}</small>
-                    <span>
-                      <Coins size={10} />
-                      {item.cost} CR <i>·</i> +{item.bonus} INCOME
-                    </span>
-                  </div>
-                  <button
-                    className="tg-add-send"
-                    aria-label={`Send ${item.name}`}
-                    onClick={() => canEdit && addGroup(g)}
-                    disabled={!canEdit || p.draft.groups.length >= 4}
-                  >
-                    <Plus size={15} />
-                  </button>
+            <Meter value={rival?.hp ?? 0} max={maxHP} tone="coral" />
+          </button>
+          <aside className={`tg-panel tg-send-panel ${mobileTab === 'send' ? 'mobile-visible' : ''}`}>
+            <div className="tg-panel-head">
+              <h2>Send fleet</h2>
+              {p.state.round + Number(p.future) < 16 && (
+                <div className="tg-income-card" title="Next payout including fleet bonuses">
+                  Next <Coin />
+                  {28 + (p.quote.ok ? p.quote.bonus : (me.bonus ?? 0))}
                 </div>
-              )
-            })}
-          </div>
-          <div className="tg-queued-head">
-            <span>QUEUED MANIFEST</span>
-            <small>{p.draft.groups.length} / 4</small>
-          </div>
-          {p.draft.groups.length === 0 ? (
-            <div className="tg-empty-manifest">
-              <div className="empty-waves">
-                <Waves size={19} />
-              </div>
-              <span>Choose a group above to assemble your wave.</span>
+              )}
+              <button
+                aria-label="Close panel"
+                className="tg-panel-close"
+                onClick={() => setMobileTab('board')}
+              >
+                <X size={15} />
+              </button>
             </div>
-          ) : (
+            <div className="tg-send-list">
+              {groups.map((g) => {
+                const item = groupInfo[g]
+                return (
+                  <div className={`tg-send-option ${g}`} key={g} title={item.desc}>
+                    <div className="tg-send-art">
+                      <BoatGlyph hull={item.hull.toLowerCase()} size={64} />
+                      <span>×{item.count[0]}</span>
+                    </div>
+                    <div className="tg-send-info">
+                      <b>{item.name}</b>
+                      <small className="tg-sr-only">{item.desc}</small>
+                      <span>
+                        <Coin />
+                        {item.cost} <i>+{item.bonus} income</i>
+                      </span>
+                    </div>
+                    <button
+                      className="tg-add-send"
+                      aria-label={`Send ${item.name}`}
+                      onClick={() => canEdit && addGroup(g)}
+                      disabled={!canEdit || p.draft.groups.length >= 4}
+                    >
+                      <Plus size={15} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            <div className="tg-queued-head">
+              <span>Wave queue</span>
+              <small>{p.draft.groups.length} / 4</small>
+            </div>
             <div className="tg-queue-list">
               {p.draft.groups.map((g, i) => (
                 <div className="tg-queue-item" key={`${g}-${i}`}>
-                  <span className="tg-queue-order">{String(i + 1).padStart(2, '0')}</span>
-                  <BoatGlyph hull={groupInfo[g].hull.toLowerCase()} size={27} />
-                  <b>{groupInfo[g].name}</b>
-                  <span className="tg-queue-cost">{groupInfo[g].cost} CR</span>
+                  <BoatGlyph hull={groupInfo[g].hull.toLowerCase()} size={36} />
+                  <b className="tg-sr-only">{groupInfo[g].name}</b>
                   {i > 0 && (
                     <button
                       onClick={() => {
@@ -864,7 +673,7 @@ export function Game(p: GameProps) {
                       disabled={!canEdit}
                       aria-label="Move group earlier"
                     >
-                      ↑
+                      ←
                     </button>
                   )}
                   <button
@@ -876,75 +685,50 @@ export function Game(p: GameProps) {
                   </button>
                 </div>
               ))}
+              {Array.from({ length: Math.max(0, 4 - p.draft.groups.length) }, (_, i) => (
+                <span key={i} className="tg-slot">
+                  <Anchor size={19} />
+                </span>
+              ))}
             </div>
-          )}
-          {p.state.round + (p.future ? 1 : 0) < 16 && (
-            <div className="tg-income-card">
-              <div className="tg-income-icon">
-                <AudioLines size={15} />
-              </div>
-              <div className="tg-income-copy">
-                <small>PROJECTED NEXT PAYOUT</small>
-                <strong>
-                  {p.quote.ok ? 28 + p.quote.bonus : 28 + (me?.bonus ?? 0)} <i>CR</i>
-                </strong>
-              </div>
-              <span className="tg-income-explain">
-                BASE 28 <b>+</b> BONUS {p.quote.ok ? p.quote.bonus : (me?.bonus ?? 0)}
+            <button
+              className={`tg-start-wave ${p.state.phase === 'lobby' ? 'lobby' : ''}`}
+              onClick={started}
+              disabled={p.state.phase === 'finished' || (online && (planning || (combat && !showNext)))}
+            >
+              <span className="start-icon">
+                {p.state.phase === 'combat' ? (
+                  <Pause size={16} />
+                ) : p.state.phase === 'finished' ? (
+                  <Crown size={16} />
+                ) : p.mode === 'online' && p.state.phase === 'lobby' ? (
+                  <Check size={16} />
+                ) : (
+                  <Play size={16} fill="currentColor" />
+                )}
               </span>
-            </div>
-          )}
-          <button
-            className={`tg-start-wave ${p.state.phase === 'lobby' ? 'lobby' : ''}`}
-            onClick={started}
-            disabled={p.state.phase === 'finished' || (online && (planning || (combat && !showNext)))}
-          >
-            <span className="start-icon">
-              {p.state.phase === 'combat' ? (
-                <Pause size={16} />
-              ) : p.state.phase === 'finished' ? (
-                <Crown size={16} />
-              ) : p.mode === 'online' && p.state.phase === 'lobby' ? (
-                <Check size={16} />
-              ) : (
-                <Play size={16} fill="currentColor" />
-              )}
-            </span>
-            <span>
-              {combat
-                ? online
-                  ? p.future
-                    ? 'WATCH LIVE'
-                    : 'PLAN NEXT ROUND'
-                  : p.paused
-                    ? 'RESUME WAVE'
-                    : 'PAUSE WAVE'
-                : waiting
-                  ? p.ready[p.me]
-                    ? 'READY · CANCEL'
-                    : 'READY UP'
-                  : online
-                    ? 'AUTO LOCK · ' + Math.ceil((160 - p.state.tick) / 20) + 's'
-                    : 'START WAVE'}
-            </span>
-            <ArrowRight className="start-arrow" size={16} />
-          </button>
-          <div className="tg-lock-note">
-            <LockKeyhole size={11} />
-            <span>
-              {p.state.phase === 'lobby' && p.mode === 'online'
-                ? 'Your plan locks when all captains are ready.'
-                : combat
-                  ? showNext
-                    ? 'Prepare the next round during this wave.'
-                    : 'The wave ends at zero.'
-                  : p.paused
-                    ? 'Start when your channel is ready.'
-                    : 'Plan locks when the timer reaches zero.'}
-            </span>
-          </div>
-        </aside>
+              <span>
+                {combat
+                  ? online
+                    ? p.future
+                      ? 'WATCH LIVE'
+                      : 'PLAN NEXT ROUND'
+                    : p.paused
+                      ? 'RESUME WAVE'
+                      : 'PAUSE WAVE'
+                  : waiting
+                    ? p.ready[p.me]
+                      ? 'READY · CANCEL'
+                      : 'READY UP'
+                    : online
+                      ? 'AUTO LOCK · ' + Math.ceil((160 - p.state.tick) / 20) + 's'
+                      : 'START WAVE'}
+              </span>
+            </button>
+          </aside>
+        </div>
       </div>
+      {online && p.status && <div className="tg-network">{p.status}</div>}
       {showRival && rival && (
         <section className="tg-rival-dock">
           <div className="tg-rival-head">
@@ -1008,31 +792,10 @@ export function Game(p: GameProps) {
           </button>
         </section>
       )}
-      <footer className="tg-footer">
-        <div>
-          <span className="tg-footer-logo">T</span>
-          <span>
-            TIDEGRID <i>·</i> CANAL WARS
-          </span>
-        </div>
-        <div>
-          <span>RULESET 0.1</span>
-          <span className="tg-footer-dot" />
-          <span>
-            {p.mode === 'lab'
-              ? 'LAB ENVIRONMENT'
-              : p.mode === 'online'
-                ? 'PRIVATE ARENA'
-                : 'PRACTICE SIMULATION'}
-          </span>
-        </div>
-        <button onClick={() => setModal('help')}>
-          FIELD MANUAL <ArrowRight size={12} />
-        </button>
-      </footer>
+
       <nav className="tg-mobile-nav" aria-label="Game panels">
         <button className={mobileTab === 'build' ? 'active' : ''} onClick={() => setMobileTab('build')}>
-          <TowerGlyph kind="beacon" size={20} />
+          <TowerGlyph kind="beacon" size={30} />
           BUILD
         </button>
         <button className={mobileTab === 'board' ? 'active' : ''} onClick={() => setMobileTab('board')}>
@@ -1040,7 +803,7 @@ export function Game(p: GameProps) {
           CANAL
         </button>
         <button className={mobileTab === 'send' ? 'active' : ''} onClick={() => setMobileTab('send')}>
-          <BoatGlyph size={23} />
+          <BoatGlyph size={32} />
           SEND
         </button>
       </nav>
@@ -1151,13 +914,13 @@ export function Game(p: GameProps) {
                 <div>
                   FLEET SIZE
                   <div className="tg-stepper">
-                    <button onClick={() => setRoomSize(Math.max(2, roomSize - 1))}>
+                    <button aria-label="Fewer players" onClick={() => setRoomSize(Math.max(2, roomSize - 1))}>
                       <Minus size={14} />
                     </button>
                     <b>
                       {roomSize} <small>CAPTAINS</small>
                     </b>
-                    <button onClick={() => setRoomSize(Math.min(7, roomSize + 1))}>
+                    <button aria-label="More players" onClick={() => setRoomSize(Math.min(7, roomSize + 1))}>
                       <Plus size={14} />
                     </button>
                   </div>
@@ -1289,14 +1052,19 @@ export function Game(p: GameProps) {
                 <div className="tg-modal-eyebrow">
                   <Settings2 size={14} /> SYSTEM SETTINGS
                 </div>
-                <h2>Configure bridge.</h2>
+                <h2>Game settings</h2>
                 <p>Adjust your local controls and simulation pace.</p>
                 <div className="tg-setting-row">
                   <span>
                     <Volume2 size={15} />
                     <b>Sound effects</b>
                   </span>
-                  <button className={`tg-toggle ${sound ? 'on' : ''}`} onClick={() => emitSound(!sound)}>
+                  <button
+                    aria-label="Sound effects"
+                    aria-pressed={sound}
+                    className={`tg-toggle ${sound ? 'on' : ''}`}
+                    onClick={() => emitSound(!sound)}
+                  >
                     <i />
                   </button>
                 </div>
@@ -1338,7 +1106,7 @@ export function Game(p: GameProps) {
                 <div className="tg-modal-eyebrow">
                   <Waves size={14} /> TIDEGRID · PRACTICE
                 </div>
-                <h2>Command the channel.</h2>
+                <h2>Play modes</h2>
                 <p>
                   {standalone
                     ? 'Pick a starting layout or choose Empty to build your own maze.'
@@ -1377,13 +1145,13 @@ export function Game(p: GameProps) {
                 <div>
                   PRACTICE PLAYERS
                   <div className="tg-stepper">
-                    <button onClick={() => setRoomSize(Math.max(2, roomSize - 1))}>
+                    <button aria-label="Fewer players" onClick={() => setRoomSize(Math.max(2, roomSize - 1))}>
                       <Minus size={14} />
                     </button>
                     <b>
                       {roomSize} <small>INCLUDING BOTS</small>
                     </b>
-                    <button onClick={() => setRoomSize(Math.min(7, roomSize + 1))}>
+                    <button aria-label="More players" onClick={() => setRoomSize(Math.min(7, roomSize + 1))}>
                       <Plus size={14} />
                     </button>
                   </div>
@@ -1410,7 +1178,7 @@ export function Game(p: GameProps) {
                       <Play size={16} />
                     </span>
                     <b>Resume game</b>
-                    <small>Continue this tactical exercise</small>
+                    <small>Return to your canal</small>
                     <ArrowRight size={14} />
                   </button>
                   {!standalone && (
@@ -1456,10 +1224,11 @@ export function Game(p: GameProps) {
           </section>
         </div>
       )}
-      {planning && !online && mobileTab === 'board' && (
+      {(waiting || (planning && !online)) && mobileTab === 'board' && (
         <div className="tg-launch-fab">
           <button onClick={started}>
-            <Play size={14} fill="currentColor" /> START WAVE
+            <Play size={14} fill="currentColor" />{' '}
+            {waiting ? (p.ready[p.me] ? 'CANCEL' : 'READY') : 'START WAVE'}
           </button>
         </div>
       )}

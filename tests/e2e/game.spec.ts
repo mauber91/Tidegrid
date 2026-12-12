@@ -170,3 +170,35 @@ test('touch drag draws a contiguous wall from an empty board on mobile', async (
     await page.close()
   }
 })
+
+test('route and controls fit during planning and combat at common screen sizes', async ({ page }) => {
+  await page.goto(pathToFileURL(resolve('dist/Tidegrid.html')).href)
+  await page.evaluate(() => document.fonts.ready)
+  await page.locator('.tg-opponent-chip').click()
+  await expect(page.locator('.tg-rival-dock canvas')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.tg-rival-dock')).toHaveCount(0)
+  for (const live of [false, true]) {
+    if (live) {
+      await page.locator('.tg-start-wave').first().click()
+      await page.getByRole('button', { name: 'Pause', exact: true }).click()
+    }
+    for (const [width, height] of [
+      [360, 740],
+      [390, 844],
+      [768, 1024],
+      [1024, 768],
+      [1280, 720],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height })
+      const route = await page.locator('.tg-trip').boundingBox()
+      const board = await page.locator('.tg-board-frame canvas').boundingBox()
+      const nav = await page.locator('.tg-mobile-nav').boundingBox()
+      expect(route!.y + route!.height).toBeLessThan(nav?.y ?? height)
+      expect(board!.height).toBeGreaterThan(300)
+      expect(Math.abs(board!.width / board!.height - 15 / 25)).toBeLessThan(0.005)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  }
+})
