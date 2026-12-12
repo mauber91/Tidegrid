@@ -4,7 +4,9 @@ A two-to-seven-player strategy game for modern browsers. Defend a canal with sig
 
 ## Play
 
-For solo play, open **Tidegrid.html** from the downloadable build in a desktop browser. The build includes the game, art, code and fonts. For private rooms run the server below. The offline file has no room server.
+[Download the standalone game](https://github.com/mauber91/Tidegrid/raw/refs/heads/main/release/Tidegrid.html) and open the saved HTML file in a desktop browser for solo practice and the scenario lab. It includes the game, art and fonts. For private multiplayer rooms, run the server below.
+
+The [v0.1.0 source archive](https://github.com/mauber91/Tidegrid/raw/refs/heads/main/release/Tidegrid-source.zip) includes the source, production build, tests, design documents and a Git bundle with the original development history. The [checksums](release/SHA256SUMS) cover both downloads.
 
 For local development, use Node.js 24 and npm. From the project root run
 
