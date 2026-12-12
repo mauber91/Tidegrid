@@ -8,6 +8,7 @@ if (!js || !css) throw Error('Unexpected Vite output')
 const code = await read(js[1]),
   style = await read(css[1])
 html = html
+  .replace('<html ', '<html data-standalone ')
   .replace(js[0], '')
   .replace(css[0], () => '<style>' + style + '</style>')
   .replace(

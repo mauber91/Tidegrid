@@ -37,6 +37,7 @@ const errors: Record<string, string> = {
 }
 const sessionKey = 'tidegrid.room.v1'
 function storage(token?: string) {
+  if (standalone) return ''
   try {
     if (token === undefined) return sessionStorage.getItem(sessionKey) || ''
     if (token) sessionStorage.setItem(sessionKey, token)
@@ -61,7 +62,9 @@ type Start =
   | { type: 'create'; name: string; size: number }
   | { type: 'join'; name: string; invite: string }
   | { type: 'resume'; token: string }
-const currentInvite = () => new URL(location.href).searchParams.get('join') || ''
+export const standalone =
+  document.documentElement.hasAttribute('data-standalone') || location.protocol === 'file:'
+const currentInvite = () => (standalone ? '' : new URL(location.href).searchParams.get('join') || '')
 const cleanUrl = () => {
   if (currentInvite()) history.replaceState(null, '', location.pathname)
 }
@@ -106,7 +109,7 @@ export class Controller {
     })
     requestAnimationFrame(this.cycle)
     const token = storage()
-    if (token && !this.linkInvite && location.protocol !== 'file:') {
+    if (token && !this.linkInvite) {
       this.token = token
       this.connect({ type: 'resume', token })
     }
@@ -294,7 +297,7 @@ export class Controller {
     this.revision = 0
   }
   private connect = (intent: Start) => {
-    if (location.protocol === 'file:')
+    if (standalone)
       return this.warn(
         'Private rooms need the hosted game. Start the included server and open its web address.',
       )

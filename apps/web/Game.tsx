@@ -43,6 +43,7 @@ import {
 } from 'lucide-react'
 import type { Gate, Group, Kind, Routes, Seat } from '../../packages/shared/index.ts'
 import { Board } from '../../packages/renderer/Board.tsx'
+import { standalone } from './controller.ts'
 import './game.css'
 
 type GameProps = import('../../packages/shared/index.ts').GameProps
@@ -1295,7 +1296,11 @@ export function Game(p: GameProps) {
                   <Waves size={14} /> TIDEGRID · PRACTICE
                 </div>
                 <h2>Command the channel.</h2>
-                <p>Plan your defense and test a wave before joining a private arena.</p>
+                <p>
+                  {standalone
+                    ? 'Play against up to six bots or test a layout in the channel lab.'
+                    : 'Plan your defense and test a wave before joining a private arena.'}
+                </p>
                 <div>
                   PRACTICE PLAYERS
                   <div className="tg-stepper">
@@ -1332,22 +1337,26 @@ export function Game(p: GameProps) {
                     <small>Continue this tactical exercise</small>
                     <ArrowRight size={14} />
                   </button>
-                  <button onClick={() => setModal('create')}>
-                    <span>
-                      <Plus size={17} />
-                    </span>
-                    <b>Create private room</b>
-                    <small>Invite captains to a live match</small>
-                    <ArrowRight size={14} />
-                  </button>
-                  <button onClick={() => setModal('join')}>
-                    <span>
-                      <ArrowRight size={16} />
-                    </span>
-                    <b>Join with invite</b>
-                    <small>Connect to a friend’s arena</small>
-                    <ArrowRight size={14} />
-                  </button>
+                  {!standalone && (
+                    <>
+                      <button onClick={() => setModal('create')}>
+                        <span>
+                          <Plus size={17} />
+                        </span>
+                        <b>Create private room</b>
+                        <small>Invite captains to a live match</small>
+                        <ArrowRight size={14} />
+                      </button>
+                      <button onClick={() => setModal('join')}>
+                        <span>
+                          <ArrowRight size={16} />
+                        </span>
+                        <b>Join with invite</b>
+                        <small>Connect to a friend’s arena</small>
+                        <ArrowRight size={14} />
+                      </button>
+                    </>
+                  )}
                   <button onClick={() => setModal('lab')}>
                     <span>
                       <FlaskConical size={16} />

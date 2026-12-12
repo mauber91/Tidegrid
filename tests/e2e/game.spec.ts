@@ -86,3 +86,20 @@ test('lab switches gates, advances one tick and replays a completed scenario', a
   await page.getByText('REPLAY WAVE').click()
   await expect(page.getByText('Wave in progress')).toBeVisible()
 })
+
+test('Pages demo starts under the project path without room controls or a backend', async ({ page }) => {
+  const sockets: string[] = []
+  page.on('websocket', (socket) => sockets.push(socket.url()))
+  await page.addInitScript(() => sessionStorage.setItem('tidegrid.room.v1', 'stale'))
+  await page.route('**/Tidegrid/**', (route) =>
+    route.fulfill({ path: resolve('dist/Tidegrid.html'), contentType: 'text/html' }),
+  )
+  await page.goto('/Tidegrid/?join=12345678')
+  await page.locator('.tg-brand').click()
+  await expect(page.getByText('Open channel lab')).toBeVisible()
+  await expect(page.getByText(/Create private room|Join with invite/)).toHaveCount(0)
+  await page.getByText('NEW PRACTICE MATCH').click()
+  await page.locator('.tg-start-wave').first().click()
+  await expect(page.getByText('Wave in progress')).toBeVisible()
+  expect(sockets).toEqual([])
+})
